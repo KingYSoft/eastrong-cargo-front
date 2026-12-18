@@ -13,14 +13,7 @@
             <v-card-text>
               <div class="privacy-content">
                 <div class="mb-4 text-body-1">
-                  {{
-                    appStore.env.isDemoLogiSofts()
-                      ? `${t('$vuetify.custom.privacyPage.desc')}`.replaceAll(
-                        'SJ Clemenger',
-                        'LogiSofts',
-                      )
-                      : t('$vuetify.custom.privacyPage.desc')
-                  }}
+                  {{ t('$vuetify.custom.privacyPage.desc') }}
                 </div>
 
                 <div class="mb-4">

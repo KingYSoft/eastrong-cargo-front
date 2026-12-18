@@ -1,103 +1,11 @@
-# Repository Guidelines
+# eBooking 前端
 
-## Project Structure & Module Organization
+先遵循全局 AGENTS.md。若父目录 AGENTS.md 的项目映射明确包含本仓库，读取 `../AGENTS.md` 及其按需引用，复用已加载内容。独立检出且无匹配父入口时，遵循全局及本文件，不套用其他工作区规则。专项技能只补专业检查，不重启工程流程。
 
-This is a Vue 3/Vite frontend for SJC freight and e-booking workflows. Main application code lives in `src/`. Route pages are under `src/pages/`, shared layouts in `src/layouts/`, reusable Vue components in `src/components/`, Pinia stores in `src/stores/`, composables in `src/composables/`, API wrappers in `src/api/`, app plugins in `src/plugins/`, i18n files in `src/i18n/`, and shared SCSS/assets in `src/styles/` and `src/assets/`. Static files served directly by Vite belong in `public/`.
+Vue 3、Vuetify 3、Vite、Pinia，业务以实际 JS/TS 文件为准。页面在 `src/pages`，组件在 `src/components`，状态在 `src/stores`，组合逻辑在 `src/composables`，接口在 `src/api`，多语言在 `src/i18n`，样式在 `src/styles`。
 
-## Build, Test, and Development Commands
+Node 版本遵循 package.json engines（当前 >=22.22.3），使用 Yarn。`yarn dev` 启动，`yarn test` 运行 Vitest，`yarn lint:check` 无自动修复检查，`yarn build` 包含类型检查与构建。`yarn lint` 带 --fix，仅在允许自动修复时使用并复核额外差异。环境构建按 package.json 的 build:\* 脚本选择。行为改动运行相关测试，路由、类型、构建配置变更运行测试和构建，交付运行 lint:check 与构建及相关测试。
 
-Use Yarn from the repository root.
+遵循相邻 Vue 文件和 ESLint/Prettier 配置，2 空格、单引号、无分号。组件 PascalCase，组合逻辑 useXxx，映射 mapXxx。新增非平凡行为沿用 Vitest、happy-dom、@vue/test-utils。
 
-- `yarn install`: install dependencies from `yarn.lock`.
-- `yarn dev`: start the Vite development server.
-- `yarn build`: run `vue-tsc --noEmit` and produce a production build.
-- `yarn build:uat`, `yarn build:sit`, `yarn build:test`: build with the matching Vite mode.
-- `yarn preview`: preview the built app locally.
-- `yarn lint`: run ESLint with auto-fixes.
-- `yarn test`: run Vitest once.
-- `yarn test:watch`: run Vitest in watch mode.
-
-Node `>=22.12.0` is required.
-
-## Coding Style & Naming Conventions
-
-Follow the existing Vue single-file component style. Components use PascalCase file names, for example `PagesSystemUserEdit.vue`; composables use `useXxx.js`; mapping helpers use `mapXxx.js`; API modules use lowercase or kebab-case names such as `whs-order.js`. Prettier is configured for single quotes, no semicolons, `printWidth: 100`, and indented Vue script/style blocks. ESLint extends `eslint-config-vuetify`; run `yarn lint` before submitting changes.
-
-## Testing Guidelines
-
-Vitest with `happy-dom` and `@vue/test-utils` is configured for unit and component tests. Add tests near the feature or in a dedicated test directory using common names such as `ComponentName.test.js` or `useFeature.spec.js`. Cover new composables, stores, API mapping logic, and non-trivial component behavior. Run `yarn test` plus `yarn build` for changes that affect routing, types, or build configuration.
-
-## Commit & Pull Request Guidelines
-
-Recent history uses short conventional-style subjects such as `fix: restore warehouse order tabs` and `feature: refactor warehouse booking forms`. Keep commits focused and use `fix:`, `feature:`, or another clear type prefix. Pull requests should include a concise summary, linked issue or ticket when available, test/build results, and screenshots or screen recordings for UI changes. Note any environment variables, migrations, or deployment mode impacts.
-
-## Security & Configuration Tips
-
-Configuration is managed through `.env*` files, and Vite-exposed variables must use the `VITE_` prefix. Do not commit secrets or sensitive environment-specific values. Keep `.env.example` updated when adding required configuration.
-
-# Karpathy Guidelines
-
-Behavioral guidelines to reduce common LLM coding mistakes, derived from [Andrej Karpathy's observations](https://x.com/karpathy/status/2015883857489522876) on LLM coding pitfalls.
-
-**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
-
-## 1. Think Before Coding
-
-**Don't assume. Don't hide confusion. Surface tradeoffs.**
-
-Before implementing:
-
-- State your assumptions explicitly. If uncertain, ask.
-- If multiple interpretations exist, present them - don't pick silently.
-- If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop. Name what's confusing. Ask.
-
-## 2. Simplicity First
-
-**Minimum code that solves the problem. Nothing speculative.**
-
-- No features beyond what was asked.
-- No abstractions for single-use code.
-- No "flexibility" or "configurability" that wasn't requested.
-- No error handling for impossible scenarios.
-- If you write 200 lines and it could be 50, rewrite it.
-
-Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
-
-## 3. Surgical Changes
-
-**Touch only what you must. Clean up only your own mess.**
-
-When editing existing code:
-
-- Don't "improve" adjacent code, comments, or formatting.
-- Don't refactor things that aren't broken.
-- Match existing style, even if you'd do it differently.
-- If you notice unrelated dead code, mention it - don't delete it.
-
-When your changes create orphans:
-
-- Remove imports/variables/functions that YOUR changes made unused.
-- Don't remove pre-existing dead code unless asked.
-
-The test: Every changed line should trace directly to the user's request.
-
-## 4. Goal-Driven Execution
-
-**Define success criteria. Loop until verified.**
-
-Transform tasks into verifiable goals:
-
-- "Add validation" → "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" → "Write a test that reproduces it, then make it pass"
-- "Refactor X" → "Ensure tests pass before and after"
-
-For multi-step tasks, state a brief plan:
-
-```
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-3. [Step] → verify: [check]
-```
-
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+页面、表单、组件、状态或前后端契约任务按需读 [前端专项技能](.agents/skills/sjc-vue3-vuetify3-frontend-architect/SKILL.md)。配置使用 .env\*，浏览器暴露字段以 VITE\_ 开头，新增配置同步无敏感值的示例。提交使用 fix:/feature: 等前缀，PR 附范围与验证，UI 改动附可用视觉证据，说明配置或部署影响。

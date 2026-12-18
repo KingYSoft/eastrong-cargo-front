@@ -30,13 +30,9 @@
 
       <section class="login-panel">
         <div class="login-panel__top">
-          <img
-            v-if="appStore.env.isDemoLogiSofts()"
-            class="login-panel__logo"
-            :src="logiSoftslogoSrc"
-          >
-
-          <img v-else alt="SJ Clemenger" class="login-panel__logo" :src="logoSrc">
+          <v-sheet class="bg-indigo-lighten-1 px-2 pb-2">
+            <img alt="Eastrong" class="login-panel__logo" :src="logoSrc" />
+          </v-sheet>
 
           <div class="login-panel__lang">
             <v-icon color="#94a3b8" icon="mdi-earth" size="14" />
@@ -116,11 +112,7 @@
         </div>
 
         <div class="login-panel__footer">
-          <span>{{
-            appStore.env.isDemoLogiSofts()
-              ? '© 2026 LogiSofts Logistics Platform. All rights reserved.'
-              : l('copyright')
-          }}</span>
+          <span>{{ l('copyright') }}</span>
 
           <div class="login-panel__links">
             <button type="button" @click="supportOpen = true">{{ l('help') }}</button>
@@ -182,7 +174,6 @@
   import { useLocale } from 'vuetify'
   import { login } from '@/api/login'
   import bgImg from '@/assets/images/login/bg.jpg'
-  import logiSoftslogoSrc from '@/assets/images/login/logisofts_logo.png'
   import logoSrc from '@/assets/images/login/logo.png'
   import { useAppStore } from '@/stores/app'
   import { clearAuthSession, setAuthSession } from '@/utils/authSession'

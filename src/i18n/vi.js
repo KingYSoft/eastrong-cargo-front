@@ -74,7 +74,7 @@ export default {
       },
     },
     app: {
-      title: 'SJ Clemenger Booking Portal',
+      title: 'Eastrong Booking Portal',
       search: 'Tìm kiếm',
       searchPlaceholder: 'Nhập từ khóa tìm kiếm',
       action: 'Thao tác',
@@ -155,7 +155,7 @@ export default {
       teuValue: '120,000+',
       teuLabel: 'TEUs Handled Annually',
       network: 'Authorized Logistics Network',
-      copyright: '© 2026 SJ Clemenger Logistics Platform. All rights reserved.',
+      copyright: '© 2026 Eastrong Logistics Platform. All rights reserved.',
       help: 'Help & Support',
       terms: 'Terms',
       supportTitle: 'Customer Support & Operations',
@@ -182,7 +182,7 @@ export default {
     },
     privacyPage: {
       title: 'Chính sách quyền riêng tư',
-      desc: 'Chúng tôi rất coi trọng việc bảo vệ quyền riêng tư của bạn. Khi bạn sử dụng SJ Clemenger (sau đây gọi là "Dịch vụ này"), chúng tôi sẽ thu thập, sử dụng, tiết lộ và bảo vệ thông tin cá nhân của bạn theo chính sách dưới đây. Vui lòng đọc kỹ và hiểu đầy đủ Chính sách quyền riêng tư này.',
+      desc: 'Chúng tôi rất coi trọng việc bảo vệ quyền riêng tư của bạn. Khi bạn sử dụng Eastrong (sau đây gọi là "Dịch vụ này"), chúng tôi sẽ thu thập, sử dụng, tiết lộ và bảo vệ thông tin cá nhân của bạn theo chính sách dưới đây. Vui lòng đọc kỹ và hiểu đầy đủ Chính sách quyền riêng tư này.',
       p1: {
         title: '1. Thu thập thông tin',
         d1: 'Chúng tôi thu thập thông tin bạn tự nguyện cung cấp khi sử dụng Dịch vụ, bao gồm nhưng không giới hạn ở thông tin cá nhân như tên, địa chỉ email và số điện thoại.',

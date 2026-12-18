@@ -26,14 +26,8 @@
           <v-app-bar-nav-icon @click.stop="handleChangeDrawer" />
         </template>
 
-        <v-sheet color="transparent" width="90">
-          <v-img
-            v-if="appStore.env.isDemoLogiSofts()"
-            :lazy-src="logiSoftslogoSrc"
-            :src="logiSoftslogoSrc"
-          />
-
-          <v-img v-else :lazy-src="logoSrc" :src="logoSrc" />
+        <v-sheet class="bg-indigo-lighten-1 px-2 pb-2" color="transparent" width="140">
+          <v-img :lazy-src="logoSrc" :src="logoSrc" />
         </v-sheet>
 
         <v-app-bar-title>
@@ -487,7 +481,6 @@
   import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay, useLocale } from 'vuetify'
-  import logiSoftslogoSrc from '@/assets/images/login/logisofts_logo.png'
   import logoSrc from '@/assets/images/login/logo.png'
   import { useAppStore } from '@/stores/app'
   import { useRightDrawerStore } from '@/stores/right-drawer'

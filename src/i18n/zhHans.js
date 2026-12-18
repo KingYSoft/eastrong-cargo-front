@@ -74,7 +74,7 @@ export default {
       },
     },
     app: {
-      title: 'SJ Clemenger Booking Portal',
+      title: 'Eastrong Booking Portal',
       search: '搜索',
       searchPlaceholder: '输入搜索关键词',
       action: '操作',
@@ -155,7 +155,7 @@ export default {
       teuValue: '120,000+',
       teuLabel: 'TEUs Handled Annually',
       network: 'Authorized Logistics Network',
-      copyright: '© 2026 SJ Clemenger Logistics Platform. All rights reserved.',
+      copyright: '© 2026 Eastrong Logistics Platform. All rights reserved.',
       help: '帮助与支持',
       terms: '条款',
       supportTitle: '客户支持与运营',
@@ -181,7 +181,7 @@ export default {
     },
     privacyPage: {
       title: '隐私政策',
-      desc: '我们非常重视您的隐私保护，在您使用 SJ Clemenger 时(以下简称为“本服务”)，我们将按照以下政策收集、使用、披露和保护您的个人信息。请您仔细阅读并充分理解本隐私政策。',
+      desc: '我们非常重视您的隐私保护，在您使用 Eastrong 时(以下简称为“本服务”)，我们将按照以下政策收集、使用、披露和保护您的个人信息。请您仔细阅读并充分理解本隐私政策。',
       p1: {
         title: '1. 信息收集',
         d1: '我们收集您在使用服务过程中主动提供的信息，包括但不限于姓名、电子邮件地址、电话号码等个人信息。',
