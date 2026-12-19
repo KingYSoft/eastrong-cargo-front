@@ -12,7 +12,7 @@
         <CompanyEditRightDrawer v-if="rightDrawerStore.drawerName === 'COMPANY_EDIT'" /> -->
       </v-navigation-drawer>
 
-      <v-app-bar color="surface" :elevation="0">
+      <v-app-bar :elevation="0">
         <v-progress-linear
           absolute
           :active="appStore.appLoading"
@@ -26,15 +26,11 @@
           <v-app-bar-nav-icon @click.stop="handleChangeDrawer" />
         </template>
 
-        <v-sheet class="bg-indigo-lighten-1 px-2 pb-2" color="transparent" width="140">
-          <v-img :lazy-src="logoSrc" :src="logoSrc" />
+        <v-sheet class="px-2 pb-2" color="transparent" width="140">
+          <v-img alt="Eastrong" :lazy-src="logoSrc" :src="logoSrc" />
         </v-sheet>
 
-        <v-app-bar-title>
-          <span>{{ appStore.userSession.session().org_header_code }}</span>
-          <span> - </span>
-          <span>{{ appStore.userSession.session().org_header_name }}</span>
-        </v-app-bar-title>
+        <v-spacer />
 
         <template #append>
           <!-- <FavoriteMenu v-if="showFavoriteMenu" /> -->
@@ -70,7 +66,7 @@
                   </span>
                 </v-avatar>
 
-                <v-list>
+                <v-list bg-color="transparent" class="portal-account">
                   <v-list-item
                     :subtitle="appStore.userSession.session().org_header_code"
                     :title="appStore.userSession.session().full_name"

@@ -30,8 +30,8 @@
 
       <section class="login-panel">
         <div class="login-panel__top">
-          <v-sheet class="bg-indigo-lighten-1 px-2 pb-2">
-            <img alt="Eastrong" class="login-panel__logo" :src="logoSrc" />
+          <v-sheet class="px-2 pb-2" color="nav">
+            <img alt="Eastrong" class="login-panel__logo" :src="logoSrc">
           </v-sheet>
 
           <div class="login-panel__lang">
