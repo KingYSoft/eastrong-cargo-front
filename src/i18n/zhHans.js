@@ -1,5 +1,6 @@
 import bookingPageEdit from './blocks/bookingPage/editZhHans'
 import dashboardPage from './blocks/dashboardPage/zhHans'
+import eastrong from './blocks/eastrong/zhHans'
 import partyGroup from './blocks/partyGroup/zhHans'
 import partyRole from './blocks/partyRole/zhHans'
 import systemPage from './blocks/systemPage/zhHans'
@@ -13,6 +14,8 @@ export default {
     },
     dataTable: {
       filter: '筛选',
+      selectAll: '全选',
+      blank: '（空）',
       menus: {
         inputLabel: '搜索项',
         inputPlaceholder: '搜索项',
@@ -247,6 +250,7 @@ export default {
       reset: '重置',
     },
     dashboardPage,
+    eastrong,
     poPage: {
       title: {
         list: 'PO 列表',

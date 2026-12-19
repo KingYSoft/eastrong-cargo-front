@@ -1,227 +1,575 @@
 <template>
-  <v-sheet class="dashboard-page pa-8" color="transparent">
-    <v-progress-linear :active="loading" color="primary" height="2" indeterminate />
+  <div class="ardash">
+    <!-- 页面标题与操作 -->
+    <header class="ardash__head">
+      <div class="ardash__title-wrap">
+        <span aria-hidden="true" class="ardash__title-mark">
+          <i /><i /><i /><i />
+        </span>
 
-    <div class="dashboard-page__header">
-      <div>
-        <h1 class="dashboard-page__title">{{ d('pageTitle') }}</h1>
-        <p class="dashboard-page__subtitle">{{ d('pageSubtitle') }}</p>
+        <h1>{{ L(text.title) }}</h1>
       </div>
 
-      <div class="dashboard-page__controls">
-        <v-menu open-on-hover>
+      <div class="ardash__head-actions">
+        <button class="ardash__action" type="button" @click="refreshData">
+          <v-icon :class="{ 'is-spinning': refreshing }" icon="mdi-refresh" size="16" />
+          <span>{{ L(text.refreshData) }}</span>
+        </button>
+
+        <button class="ardash__action" type="button" @click="clearFilters">
+          <v-icon icon="mdi-filter-remove-outline" size="16" />
+          <span>{{ L(text.clearFilters) }}</span>
+        </button>
+
+        <v-menu location="bottom end">
           <template #activator="{ props }">
-            <v-btn
+            <button
+              :aria-label="L(text.moreActions)"
+              class="ardash__action ardash__action--icon"
+              type="button"
               v-bind="props"
-              class="dashboard-page__new"
-              color="primary"
-              prepend-icon="$plus"
-              size="small"
-              variant="flat"
             >
-              {{ d('newBooking') }}
-            </v-btn>
+              <v-icon icon="mdi-dots-horizontal" size="18" />
+            </button>
           </template>
 
-          <v-list
-            density="compact"
-            item-props
-            item-value="code"
-            :items="newMenuItems"
-            size="small"
-            slim
-            @click:select="handleNewMenuSelect"
-          />
+          <v-list density="compact" min-width="190">
+            <v-list-item prepend-icon="mdi-cog-outline" :title="L(text.customize)" @click="goSettings" />
+            <v-list-item prepend-icon="mdi-open-in-new" :title="L(text.drillToInvoice)" @click="goShipments" />
+            <v-list-item prepend-icon="mdi-download" :title="L(text.export)" @click="exportCsv" />
+          </v-list>
         </v-menu>
-
-        <v-btn
-          class="dashboard-page__export"
-          elevation="0"
-          prepend-icon="mdi-download"
-          size="small"
-          variant="flat"
-          @click="exportReport"
-        >
-          {{ d('exportReport') }}
-        </v-btn>
       </div>
-    </div>
+    </header>
 
-    <v-row>
-      <v-col v-for="card in kpiCards" :key="card.key" cols="12" md="4">
-        <DashboardStatCard
-          :more-label="d('moreDetails')"
-          :title="card.title"
-          :unit="card.unit"
-          :value="card.value"
-          @click="goBookingList(card.key)"
+    <!-- 筛选区 -->
+    <section class="ardash__filters">
+      <label class="ardash-filter">
+        <span class="ardash-filter__label">{{ L(text.period) }}</span>
+
+        <FDatePicker
+          v-model:date-value="filters.period"
+          class="ardash-filter__date"
+          :date-props="{ placeholder: '', clearable: false }"
+          :min-width="'100%'"
+          type="month"
+          value-format="yyyy/MM"
         />
-      </v-col>
-    </v-row>
+      </label>
 
-    <v-row>
-      <v-col cols="12" md="5">
-        <DashboardBookingAnalysis
-          :empty-text="d('emptyAnalysis')"
-          :segments="analysis.segments"
-          :subtitle="d('clientsSubtitle')"
-          :title="d('clientsTitle')"
-          :total="analysis.total"
-          :total-label="d('total')"
+      <div class="ardash-filter">
+        <span class="ardash-filter__label">{{ L(text.currency) }}</span>
+
+        <v-menu v-model="currencyMenuOpen" :close-on-content-click="false" location="bottom start">
+          <template #activator="{ props }">
+            <button class="ardash-filter__control ardash-filter__control--button" type="button" v-bind="props">
+              <span class="ardash-currency-values">{{ currencyDisplay }}</span>
+              <v-icon class="ardash-filter__chevron" icon="mdi-chevron-down" size="14" />
+            </button>
+          </template>
+
+          <v-card min-width="150">
+            <v-list density="compact">
+              <v-list-item
+                v-for="option in currencyOptions"
+                :key="option.value"
+                @click="toggleCurrency(option.value)"
+              >
+                <template #prepend>
+                  <v-icon
+                    :icon="filters.currency.includes(option.value) ? 'mdi-checkbox-marked' : 'mdi-checkbox-blank-outline'"
+                    size="18"
+                  />
+                </template>
+
+                <v-list-item-title>{{ option.value }}</v-list-item-title>
+              </v-list-item>
+            </v-list>
+          </v-card>
+        </v-menu>
+      </div>
+
+      <label class="ardash-filter">
+        <span class="ardash-filter__label">{{ L(text.branch) }}</span>
+
+        <v-select
+          v-model="filters.branch"
+          class="ardash-filter__select"
+          density="compact"
+          hide-details
+          :items="branchItems"
+          variant="outlined"
         />
-      </v-col>
+      </label>
 
-      <v-col cols="12" md="7">
-        <DashboardMonthlyVolume
-          :legend="d('monthlyLegend')"
-          :metrics="monthlyMetrics"
-          :subtitle="d('monthlySubtitle')"
-          :title="d('monthlyTitle')"
-          :volume="monthlyVolume.items"
+      <label class="ardash-filter">
+        <span class="ardash-filter__label">{{ L(text.agingMethod) }}</span>
+
+        <v-select
+          v-model="filters.agingMethod"
+          class="ardash-filter__select"
+          density="compact"
+          hide-details
+          :items="agingMethodItems"
+          variant="outlined"
         />
-      </v-col>
-    </v-row>
+      </label>
 
-    <DashboardBookingList :items="latestTransactions" :title="d('fullListTitle')" />
-    <OcrBookingDialog v-model="ocrDialogOpen" />
-  </v-sheet>
+      <label class="ardash-filter">
+        <span class="ardash-filter__label">{{ L(text.groupBy) }}</span>
+
+        <v-select
+          v-model="filters.groupBy"
+          class="ardash-filter__select"
+          density="compact"
+          hide-details
+          :items="groupByItems"
+          variant="outlined"
+        />
+      </label>
+    </section>
+
+    <!-- 指标卡 -->
+    <section class="ardash__kpis">
+      <article v-for="kpi in kpis" :key="kpi.key" class="ardash-kpi">
+        <span
+          class="ardash-kpi__icon"
+          :style="{ color: kpi.color, background: `${kpi.color}14` }"
+        >
+          <v-icon :icon="kpi.icon" size="19" />
+        </span>
+
+        <div class="ardash-kpi__body">
+          <span class="ardash-kpi__label">{{ L(kpi.label) }}</span>
+          <strong class="ardash-kpi__value">{{ kpi.value }}</strong>
+          <small class="ardash-kpi__note">{{ L(kpi.note, kpi.noteParams) }}</small>
+        </div>
+      </article>
+    </section>
+
+    <!-- 图表区 -->
+    <section class="ardash__charts">
+      <article class="ardash-card ardash-card--agents">
+        <div class="ardash-card__head">
+          <div class="ardash-card__title">
+            {{ L(text.outstandingByAgent) }}
+            <v-icon icon="mdi-information-outline" size="14" :title="L(text.filterHint)" />
+          </div>
+
+          <div class="ardash-legend">
+            <span v-for="item in agingLegend" :key="item.key" class="ardash-legend__item">
+              <i :style="{ background: item.color }" />
+              {{ L(item.label) }}
+            </span>
+          </div>
+        </div>
+
+        <div class="agent-chart">
+          <div class="agent-chart__plot">
+            <div aria-hidden="true" class="agent-chart__grid">
+              <i /><i /><i /><i /><i />
+            </div>
+
+            <div v-for="agent in topAgents" :key="agent.code" class="agent-chart__row">
+              <div class="agent-chart__name">
+                <strong>{{ agent.code }}</strong>
+                <span>{{ agent.name }}</span>
+              </div>
+
+              <div class="agent-chart__track">
+                <span
+                  v-for="(segment, index) in agent.segments"
+                  :key="`${agent.code}-${agingLegend[index].key}`"
+                  :style="{
+                    width: `${(segment / chartMax) * 100}%`,
+                    background: agingLegend[index].color,
+                  }"
+                  :title="`${L(agingLegend[index].label)} ${segment.toFixed(1)}M`"
+                />
+              </div>
+            </div>
+
+            <div class="agent-chart__x">
+              <span>0</span><span>5M</span><span>10M</span><span>15M</span><span>20M</span>
+            </div>
+          </div>
+        </div>
+
+        <p class="ardash-card__note">
+          {{ L(text.topAgentsNote, { percent: topAgentsCoverage }) }}
+        </p>
+      </article>
+
+      <article class="ardash-card ardash-card--buckets">
+        <div class="ardash-card__head">
+          <div class="ardash-card__title">
+            {{ L(text.agingBucketsByCurrency) }}
+            <v-icon icon="mdi-information-outline" size="14" :title="L(text.filterHint)" />
+          </div>
+
+          <div class="ardash-legend">
+            <span
+              v-for="series in bucketSeries"
+              :key="series.key"
+              class="ardash-legend__item"
+            >
+              <i :style="{ background: series.color }" />
+              {{ series.name }}
+            </span>
+          </div>
+        </div>
+
+        <div class="bucket-chart">
+          <VueApexCharts
+            :key="current"
+            height="246"
+            :options="bucketOptions"
+            :series="bucketSeries"
+            type="bar"
+          />
+        </div>
+      </article>
+    </section>
+
+    <!-- 明细表 -->
+    <section class="ardash-card ardash-card--detail">
+      <div class="ardash-card__head">
+        <div class="ardash-card__title">
+          {{ L(text.detailedArTransactions) }}
+          <v-icon icon="mdi-information-outline" size="14" :title="L(text.filterHint)" />
+        </div>
+
+        <div class="ardash-detail-actions">
+          <button type="button" @click="goShipments">
+            <v-icon icon="mdi-open-in-new" size="14" />
+            {{ L(text.drillToInvoice) }}
+          </button>
+
+          <button type="button" @click="exportCsv">
+            <v-icon icon="mdi-download" size="14" />
+            {{ L(text.export) }}
+          </button>
+        </div>
+      </div>
+
+      <!-- 已应用列筛选 chips（与 ebooking 一致） -->
+      <div v-if="appliedChips.length > 0" class="ardash-applied-bar">
+        <button class="ardash-applied-bar__clear" type="button" @click="clearAllColumnFilters">
+          {{ L('tableFilter.clearAll') }}
+        </button>
+
+        <span class="ardash-applied-bar__label">{{ L('tableFilter.applied') }}:</span>
+
+        <span
+          v-for="chip in appliedChips"
+          :key="`${chip.field}-${chip.value}`"
+          class="ardash-applied-chip"
+        >
+          {{ chip.label }}
+          <v-icon icon="mdi-close" size="12" @click.stop="removeChip(chip)" />
+        </span>
+      </div>
+
+      <div class="ardash-table-wrap">
+        <v-data-table
+          v-model:page="currentPage"
+          class="table-filter ardash-vtable"
+          density="compact"
+          :headers="tableHeaders"
+          hide-default-footer
+          item-value="invoice"
+          :items="displayRows"
+          :items-per-page="pageSize"
+        >
+          <!-- 表头：复用 ebooking 的 FDataTableHeaders（hover 排序箭头 + 漏斗筛选） -->
+          <template
+            v-for="col in transactionColumns"
+            :key="`header-${col.field}`"
+            #[`header.${col.field}`]="slotProps"
+          >
+            <FDataTableHeaders
+              :get-available-items="getAvailableItems"
+              :selected-values="columnFilters[col.field]"
+              :slot-props="slotProps"
+              :source-items="visibleTransactions"
+              @update:filter="setColumnFilter"
+            />
+          </template>
+
+          <!-- 账龄分档：翻译 + 橙色徽章 -->
+          <template #item.agingBucket="{ item }">
+            <span class="ardash-bucket">{{ L(item.agingBucket) }}</span>
+          </template>
+        </v-data-table>
+      </div>
+
+      <div class="ardash-pagination">
+        <span>{{ L(text.showingTransactions, { from: showingFrom, to: showingTo, total: displayRows.length }) }}</span>
+
+        <div class="ardash-pagination__pages">
+          <button :disabled="currentPage === 1" type="button" @click="currentPage--">
+            <v-icon icon="mdi-chevron-left" size="15" />
+          </button>
+
+          <template v-for="(page, index) in visiblePages" :key="`${page}-${index}`">
+            <span v-if="page === '...'" class="ardash-pagination__ellipsis">...</span>
+
+            <button
+              v-else
+              :class="{ 'is-active': page === currentPage }"
+              type="button"
+              @click="currentPage = page"
+            >
+              {{ page }}
+            </button>
+          </template>
+
+          <button :disabled="currentPage === totalPages" type="button" @click="currentPage++">
+            <v-icon icon="mdi-chevron-right" size="15" />
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
 </template>
 
 <script setup>
-  import { computed, ref } from 'vue'
+  import { computed, onBeforeUnmount, ref } from 'vue'
+  import VueApexCharts from 'vue3-apexcharts'
   import { useRouter } from 'vue-router'
-  import { useLocale } from 'vuetify'
-  import { downloadDashboardLatestBookings } from '@/api/dashboard'
-  import DashboardBookingAnalysis from '@/components/dashboard/DashboardBookingAnalysis.vue'
-  import DashboardBookingList from '@/components/dashboard/DashboardBookingList.vue'
-  import DashboardMonthlyVolume from '@/components/dashboard/DashboardMonthlyVolume.vue'
-  import DashboardStatCard from '@/components/dashboard/DashboardStatCard.vue'
-  import OcrBookingDialog from '@/components/freight/OcrBookingDialog.vue'
-  import { useBookingPageI18n } from '@/composables/useBookingPageI18n'
-  import { useDashboardData } from '@/composables/useDashboardData'
-  import { DASHBOARD_CARD_STATUS_MAP } from '@/constants/bookingListStatus'
+  import FDataTableHeaders from '@/components/FDataTableHeaders.vue'
+  import FDatePicker from '@/components/FDatePicker.vue'
+  import { useEastrongLocale } from '@/composables/useEastrongLocale'
+  import { compareAmounts, useEastrongTable } from '@/composables/useEastrongTable'
+  import {
+    EASTRONG_AGING_LEGEND,
+    EASTRONG_AGING_METHOD_OPTIONS,
+    EASTRONG_BRANCH_OPTIONS,
+    EASTRONG_CURRENCY_BUCKETS,
+    EASTRONG_CURRENCY_OPTIONS,
+    EASTRONG_DASHBOARD_TEXT,
+    EASTRONG_GROUP_BY_OPTIONS,
+    EASTRONG_KPIS,
+    EASTRONG_REPORT_PERIOD,
+    EASTRONG_TOP_AGENTS,
+    EASTRONG_TOP_AGENTS_COVERAGE,
+    EASTRONG_TRANSACTION_COLUMNS,
+    EASTRONG_TRANSACTIONS,
+  } from '@/constants/eastrongDashboardMock'
 
-  defineOptions({
-    name: 'Dashboard',
-  })
+  defineOptions({ name: 'Dashboard' })
 
   definePage({
     name: 'dashboard',
     icon: 'mdi-view-dashboard-outline',
     menu: true,
     order: 0,
-    meta: {
-      keepAlive: false,
-      requiresAuth: true,
-      isLayout: true,
-    },
+    meta: { keepAlive: false, requiresAuth: true, isLayout: true },
   })
 
-  const { t } = useLocale()
+  const { L, current } = useEastrongLocale()
   const router = useRouter()
-  const { menu } = useBookingPageI18n()
-  const { loading, analysis, cardCounts, latestTransactions, monthlyVolume, loadData } = useDashboardData()
 
-  const d = key => t(`$vuetify.custom.dashboardPage.${key}`)
-  const ocrDialogOpen = ref(false)
-  const newMenuItems = computed(() => [
-    { title: menu('newBooking'), prependIcon: 'mdi-text-box-edit-outline', code: 'new' },
-    { type: 'divider' },
-    { title: menu('ocrBooking'), prependIcon: 'mdi-file-upload', code: 'ocr' },
-  ])
+  const text = EASTRONG_DASHBOARD_TEXT
+  const kpis = EASTRONG_KPIS
+  const currencyOptions = EASTRONG_CURRENCY_OPTIONS
+  const branchOptions = EASTRONG_BRANCH_OPTIONS
+  const agingMethodOptions = EASTRONG_AGING_METHOD_OPTIONS
+  const groupByOptions = EASTRONG_GROUP_BY_OPTIONS
+  const agingLegend = EASTRONG_AGING_LEGEND
+  const topAgents = EASTRONG_TOP_AGENTS
+  const topAgentsCoverage = EASTRONG_TOP_AGENTS_COVERAGE
+  const transactionColumns = EASTRONG_TRANSACTION_COLUMNS
+  const chartMax = 20
+  const pageSize = 8
 
-  const kpiCards = computed(() => [
-    {
-      key: 'pendingSubmit',
-      title: d('cards.pendingSubmit'),
-      value: cardCounts.value.pendingSubmit,
-    },
-    {
-      key: 'waitingApproval',
-      title: d('cards.waitingApproval'),
-      value: cardCounts.value.waitingApproval,
-    },
-    {
-      key: 'pendingSi',
-      title: d('cards.pendingSi'),
-      value: cardCounts.value.pendingSi,
-    },
-  ])
+  const defaultFilters = () => ({
+    period: EASTRONG_REPORT_PERIOD,
+    currency: currencyOptions.map(item => item.value),
+    branch: 'all',
+    agingMethod: 'invoiceDate',
+    groupBy: 'agent',
+  })
 
-  const goBookingList = key => {
-    const status = DASHBOARD_CARD_STATUS_MAP[key]
-    router.push({
-      name: 'booking',
-      query: status ? { status } : {},
+  const filters = ref(defaultFilters())
+  const currencyMenuOpen = ref(false)
+  const refreshing = ref(false)
+
+  /** 币种控件文案：首选项代码 + 剩余数量，单行紧凑显示以适配 120px 宽度 */
+  const currencyDisplay = computed(() => {
+    const selected = filters.value.currency
+    if (selected.length <= 1) return selected.join(', ')
+    return `${selected[0]}+${selected.length - 1}`
+  })
+
+  /** v-select 选项：显示文案用 L() 翻译，值为业务代码 */
+  const toItems = options => options.map(item => ({ title: L(item.label), value: item.value }))
+  const branchItems = computed(() => toItems(branchOptions))
+  const agingMethodItems = computed(() => toItems(agingMethodOptions))
+  const groupByItems = computed(() => toItems(groupByOptions))
+
+  const visibleTransactions = computed(() => {
+    if (filters.value.period !== EASTRONG_REPORT_PERIOD) return []
+    const branch = filters.value.branch
+    const currencies = filters.value.currency
+
+    return EASTRONG_TRANSACTIONS.filter(row => {
+      const currencyMatch = currencies.includes(row.currency)
+      const branchMatch = branch === 'all' || row.branch === branch
+      return currencyMatch && branchMatch
     })
+  })
+
+  /* ============ 明细表：v-data-table + FDataTableHeaders（与 ebooking 一致） ============ */
+  /** 列定义；sortable=true 让 FDataTableHeaders 渲染排序箭头，金额列右对齐 */
+  const MONEY_FIELDS = new Set(['amount', 'localCny'])
+  const compareDates = (a, b) => Date.parse(a) - Date.parse(b)
+  const tableHeaders = computed(() =>
+    transactionColumns.map(col => ({
+      key: col.field,
+      title: L(col.label),
+      sortable: true,
+      sort: MONEY_FIELDS.has(col.field) || col.field === 'agingDays'
+        ? compareAmounts
+        : ['invoiceDate', 'dueDate'].includes(col.field) ? compareDates : undefined,
+      filterLabel: col.field === 'agingBucket' ? L : undefined,
+      align: MONEY_FIELDS.has(col.field) ? 'end' : 'start',
+    })),
+  )
+
+  const {
+    appliedChips, clearAllFilters: clearAllColumnFilters, columnFilters, displayRows, getAvailableItems,
+    removeChip, setColumnFilter, currentPage, totalPages, showingFrom, showingTo, visiblePages,
+  } = useEastrongTable(visibleTransactions, tableHeaders, pageSize, () => L('tableFilter.blank'))
+
+  const bucketSeries = computed(() =>
+    EASTRONG_CURRENCY_BUCKETS.series.map(item => ({
+      key: item.key,
+      name: L(item.name),
+      color: item.color,
+      data: item.data,
+    })),
+  )
+
+  const bucketOptions = computed(() => ({
+    chart: {
+      type: 'bar',
+      stacked: true,
+      fontFamily: 'Inter, sans-serif',
+      toolbar: { show: false },
+      animations: { enabled: false },
+    },
+    colors: bucketSeries.value.map(item => item.color),
+    plotOptions: {
+      bar: {
+        columnWidth: '46%',
+        borderRadius: 2,
+        dataLabels: { position: 'center' },
+      },
+    },
+    dataLabels: {
+      enabled: true,
+      formatter: value => `${Number(value).toFixed(1)}M`,
+      style: { fontSize: '11px', fontWeight: 600, colors: ['#ffffff'] },
+      background: { enabled: false },
+    },
+    xaxis: {
+      categories: EASTRONG_CURRENCY_BUCKETS.categories.map(item => L(item)),
+      axisBorder: { show: false },
+      axisTicks: { show: false },
+      labels: {
+        style: { fontSize: '10px', colors: '#64748b' },
+        hideOverlappingLabels: true,
+      },
+    },
+    yaxis: {
+      min: 0,
+      max: 60,
+      tickAmount: 6,
+      title: {
+        text: L(text.outstandingCnyEquivalent),
+        style: { fontSize: '10px', color: '#94a3b8', fontWeight: 400 },
+      },
+      labels: {
+        formatter: value => `${value.toFixed(0)}M`,
+        style: { fontSize: '10px', colors: '#94a3b8' },
+      },
+    },
+    grid: { borderColor: '#eef2f7', strokeDashArray: 0, padding: { left: 8, right: 10 } },
+    legend: { show: false },
+    tooltip: {
+      shared: true,
+      intersect: false,
+      y: { formatter: value => `${Number(value).toFixed(1)}M` },
+    },
+  }))
+
+  const toggleCurrency = value => {
+    const values = [...filters.value.currency]
+    const index = values.indexOf(value)
+    if (index >= 0) {
+      // 至少保留一个币种，避免空结果导致页面无可分析数据
+      if (values.length === 1) return
+      values.splice(index, 1)
+    } else {
+      values.push(value)
+    }
+    filters.value.currency = values
   }
 
-  const handleNewMenuSelect = e => {
-    switch (e.id) {
-      case 'new': {
-        router.push({ name: 'booking_new' })
-        return
-      }
-      case 'ocr': {
-        ocrDialogOpen.value = true
-        return
-      }
-      default: {
-        break
-      }
-    }
+  const clearFilters = () => {
+    filters.value = defaultFilters()
+    clearAllColumnFilters()
+    currencyMenuOpen.value = false
   }
 
-  const monthlyMetrics = computed(() => [
-    {
-      label: d('peakMonth'),
-      value: monthlyVolume.value.peak_month
-        ? `${monthlyVolume.value.peak_month} (${monthlyVolume.value.peak_teu} TEU)`
-        : '—',
-    },
-    {
-      label: d('avgMonthly'),
-      value: `${monthlyVolume.value.average_monthly_teu} TEU / mo`,
-    },
-    {
-      label: d('totalYtd'),
-      value: `${monthlyVolume.value.total_ytd_volume_cbm} CBM`,
-      accent: true,
-    },
-  ])
+  let refreshTimer
+  onBeforeUnmount(() => clearTimeout(refreshTimer))
+  const refreshData = () => {
+    if (refreshing.value) return
+    refreshing.value = true
+    currentPage.value = 1
+    refreshTimer = setTimeout(() => {
+      refreshing.value = false
+    }, 600)
+  }
 
-  const exportReport = async () => {
-    const file = await downloadDashboardLatestBookings({ maxResultCount: 10 })
-    if (!(file instanceof Blob)) {
-      return
-    }
+  const goShipments = () => router.push('/shipments')
+  const goSettings = () => router.push('/settings')
 
-    const url = URL.createObjectURL(file)
+  const exportCsv = () => {
+    const header = transactionColumns.map(column => `"${L(column.label)}"`).join(',')
+    const rows = displayRows.value.map(row =>
+      transactionColumns
+        .map(column => {
+          const value = column.field === 'agingBucket' ? L(row[column.field]) : row[column.field]
+          return `"${String(value ?? '').replaceAll('"', '""')}"`
+        })
+        .join(','),
+    )
+    const blob = new Blob([`\uFEFF${[header, ...rows].join('\n')}`], {
+      type: 'text/csv;charset=utf-8',
+    })
+    const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = 'dashboard-latest-bookings.xlsx'
+    link.download = 'ar-transactions.csv'
     link.click()
     URL.revokeObjectURL(url)
   }
-
-  loadData('lastMonth')
 </script>
 
 <style lang="scss" scoped>
-  .dashboard-page {
+  .ardash {
+    width: 100%;
+    padding: 20px 24px 28px;
+    background: #f5f7fa;
     display: flex;
     flex-direction: column;
-    gap: 24px;
-    width: 100%;
-    max-height: calc(100dvh - 112px);
-    overflow-y: auto;
+    gap: 14px;
   }
 
-  .dashboard-page > * {
-    flex-shrink: 0;
-  }
-
-  .dashboard-page__header {
+  .ardash__head {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -229,58 +577,521 @@
     flex-wrap: wrap;
   }
 
-  .dashboard-page__title {
-    color: #0f172a;
-    font-size: 1.5rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.25;
+  .ardash__title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    h1 {
+      margin: 0;
+      color: #0f172a;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
   }
 
-  .dashboard-page__subtitle {
-    color: #64748b;
-    font-size: 0.75rem;
-    margin-top: 2px;
+  .ardash__title-mark {
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+
+    i {
+      width: 3px;
+      border-radius: 1px;
+      background: #2563eb;
+    }
+
+    i:nth-child(1) { height: 8px; }
+    i:nth-child(2) { height: 15px; }
+    i:nth-child(3) { height: 11px; }
+    i:nth-child(4) { height: 18px; }
   }
 
-  .dashboard-page__controls {
+  .ardash__head-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ardash__action {
+    height: 32px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    background: #fff;
+    color: #475569;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+
+    &:hover { border-color: #bfdbfe; color: #2563eb; }
+
+    &--icon { width: 32px; padding: 0; justify-content: center; }
+  }
+
+  .is-spinning { animation: ardash-spin 0.6s linear; }
+
+  @keyframes ardash-spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .ardash__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid #e8edf4;
+    border-radius: 9px;
+    background: #fff;
+  }
+
+  .ardash-filter {
+    position: relative;
+    width: 220px;
+    flex: 0 0 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+
+    &__label {
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    &__control {
+      width: 100%;
+      height: 42px; /* 与 Vuetify density=compact 原生高度一致 */
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      background: #fff;
+      color: #334155;
+      font-size: 14px;
+
+      select {
+        width: 100%;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        appearance: none;
+        cursor: pointer;
+      }
+
+      &--button { cursor: pointer; text-align: left; }
+
+      .ardash-currency-values {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    &__chevron { margin-left: auto; color: #94a3b8; }
+
+    /* 复用项目日期组件：用原生 density=compact 尺寸，仅覆盖边框外观与字号 */
+    &__date {
+      width: 100%;
+
+      :deep(.v-field) {
+        border-radius: 6px;
+        box-shadow: none !important;
+      }
+
+      :deep(.v-field__input) {
+        color: #334155;
+        font-size: 14px;
+      }
+
+      :deep(.v-field__append-inner) {
+        color: #94a3b8;
+      }
+    }
+
+    /* 下拉用 Vuetify 原生最小尺寸（density=compact）；尺寸走组件默认，仅覆盖边框外观与字号 */
+    &__select {
+      width: 100%;
+
+      :deep(.v-field) {
+        border-radius: 6px;
+        box-shadow: none !important;
+      }
+
+      :deep(.v-field__input),
+      :deep(.v-select__selection-text) {
+        font-size: 14px;
+      }
+    }
+  }
+
+  .ardash-currency-flags {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+
+    i { font-style: normal; font-size: 14px; line-height: 1; }
+  }
+
+  .ardash__kpis {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+
+    @media (max-width: 1200px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: 760px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  .ardash-kpi {
+    min-width: 0;
+    padding: 10px;
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    border: 1px solid #e8edf4;
+    border-radius: 9px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.02);
+
+    &__icon {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+    }
+
+    &__body {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    &__label {
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    &__value {
+      margin-top: 4px;
+      color: #0f172a;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+    }
+
+    &__note {
+      margin-top: 3px;
+      color: #94a3b8;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+  }
+
+  .ardash__charts {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 14px;
+
+    @media (max-width: 1280px) { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .ardash-card {
+    min-width: 0;
+    padding: 14px 16px;
+    border: 1px solid #e8edf4;
+    border-radius: 9px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.02);
+
+    &__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    &__title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #0f172a;
+      font-size: 16px;
+      font-weight: 700;
+
+      .v-icon { color: #94a3b8; }
+    }
+
+    &__note {
+      margin: 8px 0 0;
+      color: #94a3b8;
+      font-size: 12px;
+    }
+  }
+
+  .ardash-legend {
     display: flex;
     align-items: center;
     gap: 12px;
     flex-wrap: wrap;
+
+    &__item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #64748b;
+      font-size: 12px;
+
+      i {
+        width: 9px;
+        height: 9px;
+        border-radius: 2px;
+      }
+    }
   }
 
-  .dashboard-page__new {
-    height: 36px;
-    min-height: 36px;
-    padding: 0 16px;
+  .agent-chart {
+    --agent-label-width: 268px;
+    --agent-code-width: 78px;
+
+    margin-top: 12px;
+
+    &__plot {
+      position: relative;
+      min-width: 0;
+    }
+
+    &__grid {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 18px;
+      left: var(--agent-label-width);
+      pointer-events: none;
+
+      i {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        border-left: 1px dashed #edf1f6;
+      }
+
+      i:nth-child(1) { left: 0; }
+      i:nth-child(2) { left: 25%; }
+      i:nth-child(3) { left: 50%; }
+      i:nth-child(4) { left: 75%; }
+      i:nth-child(5) { left: 100%; }
+    }
+
+    &__row {
+      position: relative;
+      height: 21.7px;
+      display: grid;
+      grid-template-columns: var(--agent-label-width) minmax(0, 1fr);
+      align-items: center;
+    }
+
+    &__name {
+      min-width: 0;
+      padding-right: 12px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      color: #475569;
+
+      strong {
+        width: var(--agent-code-width);
+        flex-shrink: 0;
+        font-size: 12px;
+        font-weight: 600;
+        text-align: right;
+        white-space: nowrap;
+      }
+      span {
+        min-width: 0;
+        font-size: 12px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+
+    &__track {
+      position: relative;
+      z-index: 1;
+      height: 12px;
+      display: flex;
+      overflow: hidden;
+      border-radius: 2px;
+
+      span { height: 100%; flex-shrink: 0; }
+    }
+
+    &__x {
+      margin-left: var(--agent-label-width);
+      display: flex;
+      justify-content: space-between;
+      color: #94a3b8;
+      font-size: 12px;
+    }
+  }
+
+  .bucket-chart {
+    margin-top: 8px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .ardash-detail-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    button {
+      height: 28px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid #dbe4f0;
+      border-radius: 6px;
+      background: #f8fafc;
+      color: #475569;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+
+      &:hover { border-color: #bfdbfe; color: #2563eb; }
+    }
+  }
+
+  /* 已应用筛选 chips 栏（与 ebooking 一致） */
+  .ardash-applied-bar {
+    margin-top: 12px;
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    border-bottom: 1px solid #e2e8f0;
+
+    &__clear {
+      padding: 2px 8px;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: #2563eb;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+
+      &:hover { background: #eff6ff; }
+    }
+
+    &__label { color: #64748b; font-size: 12px; }
+  }
+
+  .ardash-applied-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: #dbeafe;
+    color: #1e40af;
     font-size: 12px;
+    font-weight: 500;
+
+    .v-icon { cursor: pointer; opacity: 0.7; &:hover { opacity: 1; } }
+  }
+
+  .ardash-table-wrap {
+    width: 100%;
+    margin-top: 12px;
+    overflow-x: auto;
+  }
+
+  /* 使用 ebooking 原生的 .table-filter 表头样式；此处仅补充最小宽度与对齐细节 */
+  .ardash-vtable {
+    min-width: 1080px;
+
+    :deep(.v-data-table-header__content) {
+      gap: 2px;
+    }
+
+    :deep(thead th) {
+      white-space: nowrap;
+    }
+
+    :deep(tbody td) {
+      white-space: nowrap;
+    }
+  }
+
+  .ardash-bucket {
+    color: #b45309;
     font-weight: 600;
-    letter-spacing: 0;
-    text-transform: none;
   }
 
-  .dashboard-page__export {
-    height: 36px;
-    min-height: 36px;
-    padding: 0 16px;
-    background: #fff !important;
-    color: #334155 !important;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0;
-    text-transform: none;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    box-shadow: none;
-  }
-
-  .dashboard-page__export:hover {
-    background: #f8fafc !important;
-  }
-
-  .dashboard-page__export :deep(.v-icon) {
+  .ardash-pagination {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     color: #94a3b8;
-    font-size: 16px;
+    font-size: 12px;
+
+    &__pages {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+
+      button {
+        min-width: 24px;
+        height: 24px;
+        padding: 0 5px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #e2e8f0;
+        border-radius: 5px;
+        background: #fff;
+        color: #64748b;
+        font-size: 12px;
+        cursor: pointer;
+
+        &:disabled { cursor: not-allowed; opacity: 0.45; }
+
+        &.is-active {
+          border-color: #2563eb;
+          background: #2563eb;
+          color: #fff;
+          font-weight: 700;
+        }
+      }
+    }
+
+    &__ellipsis { padding: 0 2px; }
   }
 </style>

@@ -1,5 +1,6 @@
 import bookingPage from './blocks/bookingPage/vi'
 import dashboardPage from './blocks/dashboardPage/vi'
+import eastrong from './blocks/eastrong/vi'
 import partyGroup from './blocks/partyGroup/vi'
 import partyRole from './blocks/partyRole/vi'
 import systemPage from './blocks/systemPage/vi'
@@ -13,6 +14,8 @@ export default {
     },
     dataTable: {
       filter: 'LỌC',
+      selectAll: 'Chọn tất cả',
+      blank: '(Trống)',
       menus: {
         inputLabel: 'Tìm kiếm mục',
         inputPlaceholder: 'Tìm kiếm mục',
@@ -248,6 +251,7 @@ export default {
       reset: 'Đặt lại',
     },
     dashboardPage,
+    eastrong,
     poPage: {
       title: {
         list: 'Danh sách PO',

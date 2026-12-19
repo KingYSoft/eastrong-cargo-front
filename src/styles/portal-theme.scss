@@ -103,6 +103,10 @@
 }
 
 .portal-tabs {
+  /* 顶栏 fixed（高 65px），标签栏吸附在其下方，滚动时不再被滚走/遮挡 */
+  position: sticky;
+  top: 64px;
+  z-index: 100;
   border-bottom: 1px solid var(--portal-border);
   background: #fff !important;
 }

@@ -1,5 +1,6 @@
 import bookingPageEdit from './blocks/bookingPage/editEn'
 import dashboardPage from './blocks/dashboardPage/en'
+import eastrong from './blocks/eastrong/en'
 import partyGroup from './blocks/partyGroup/en'
 import partyRole from './blocks/partyRole/en'
 import systemPage from './blocks/systemPage/en'
@@ -13,6 +14,8 @@ export default {
     },
     dataTable: {
       filter: 'FILTER',
+      selectAll: 'Select All',
+      blank: '(Blank)',
       menus: {
         inputLabel: 'Search Items',
         inputPlaceholder: 'Search items',
@@ -248,6 +251,7 @@ export default {
       reset: 'Reset',
     },
     dashboardPage,
+    eastrong,
     poPage: {
       title: {
         list: 'PO List',
