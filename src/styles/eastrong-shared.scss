@@ -1,0 +1,215 @@
+/**
+ * Eastrong 四个静态页面的公共样式
+ * 与 src/pages/index.vue（Dashboard）的视觉保持一致。
+ * 页面局部差异写在各自 scoped style，公共结构与配色放这里。
+ */
+
+.edash {
+  width: 100%;
+  min-height: calc(100dvh - 24px);
+  padding: 24px 26px 32px;
+  background: #f4f6fa;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+
+  &-page-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  &-title {
+    color: #0f172a;
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  &-subtitle {
+    margin-top: 4px;
+    color: #64748b;
+    font-size: 0.8rem;
+  }
+
+  &-search {
+    width: 300px;
+    max-width: 40vw;
+    background: #fff;
+
+    :deep(.v-field) { border-radius: 8px; }
+    :deep(.v-field__outline) { color: #e2e8f0; }
+  }
+
+  &-period {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+
+    &-label { color: #64748b; font-size: 0.78rem; font-weight: 600; }
+
+    &-btn {
+      padding: 6px 14px;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      background: #fff;
+      color: #475569;
+      font-size: 0.75rem;
+      cursor: pointer;
+
+      &:hover { border-color: #cbd5e1; }
+
+      &--active {
+        background: #2563eb;
+        border-color: #2563eb;
+        color: #fff;
+        font-weight: 600;
+      }
+    }
+  }
+
+  &-card {
+    background: #fff;
+    border: 1px solid #eef1f6;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.03);
+    padding: 18px 20px;
+  }
+
+  &-panel {
+    display: flex;
+    flex-direction: column;
+
+    &__header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    &__title {
+      color: #0f172a;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    &__info { color: #94a3b8; }
+
+    &__select {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      color: #64748b;
+      font-size: 0.72rem;
+      white-space: nowrap;
+    }
+  }
+
+  &-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  &-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    &__head { display: flex; align-items: center; gap: 10px; }
+
+    &__icon {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+
+    &__label { color: #64748b; font-size: 0.78rem; font-weight: 600; }
+    &__value { color: #0f172a; font-size: 1.6rem; font-weight: 700; }
+  }
+
+  &-table {
+    width: 100%;
+    margin-top: 16px;
+    border-collapse: collapse;
+    font-size: 0.75rem;
+
+    th {
+      padding: 9px 8px;
+      color: #94a3b8;
+      font-weight: 600;
+      text-align: left;
+      white-space: nowrap;
+      border-bottom: 1px solid #e8edf4;
+    }
+
+    td {
+      padding: 10px 8px;
+      color: #334155;
+      border-bottom: 1px solid #f1f5f9;
+      white-space: nowrap;
+    }
+
+    tbody tr:hover td { background: #f8fafc; }
+
+    .text-right { text-align: right; }
+  }
+
+  &-chip {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.68rem;
+    font-weight: 600;
+
+    &--ar { background: #e0f2fe; color: #0369a1; }
+    &--ap { background: #fef3c7; color: #b45309; }
+    &--ok { background: #dcfce7; color: #15803d; }
+    &--bad { background: #fee2e2; color: #b91c1c; }
+    &--neutral { background: #f1f5f9; color: #475569; }
+  }
+
+  &-bar-track {
+    height: 6px;
+    border-radius: 3px;
+    background: #f1f5f9;
+    overflow: hidden;
+  }
+
+  &-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+  }
+
+  &-dot {
+    width: 9px;
+    height: 9px;
+    flex-shrink: 0;
+    border-radius: 50%;
+  }
+
+  &-legend-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.75rem;
+    color: #475569;
+  }
+
+  &-legend-row strong { margin-left: auto; color: #0f172a; font-weight: 600; }
+}
+
+@media (max-width: 1100px) {
+  .edash-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

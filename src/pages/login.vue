@@ -1,44 +1,18 @@
 <template>
   <v-app class="login-app">
     <div class="login-page">
-      <section class="login-hero" :style="{ backgroundImage: heroBg }">
-        <div class="login-hero__overlay" />
-
-        <div class="login-hero__center">
-          <div class="login-hero__intro">
-            <div class="login-hero__chip">
-              <v-icon color="#7dd3fc" icon="mdi-anchor" size="14" />
-              <span>{{ l('heroBadge') }}</span>
-            </div>
-
-            <h1 class="login-hero__title">{{ l('heroTitle') }}</h1>
-            <p class="login-hero__desc">{{ l('heroDesc') }}</p>
-          </div>
+      <!-- 全宽顶部导航栏 -->
+      <header class="login-navbar">
+        <div class="login-navbar__brand">
+          <img alt="Eastrong" class="login-navbar__logo" :src="logoSrc">
         </div>
 
-        <div class="login-hero__features">
-          <div v-for="item in features" :key="item.title" class="login-feature">
-            <div class="login-feature__icon">
-              <v-icon :color="item.iconColor" :icon="item.icon" size="16" />
-            </div>
-
-            <div class="login-feature__title">{{ item.title }}</div>
-            <p class="login-feature__desc">{{ item.desc }}</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="login-panel">
-        <div class="login-panel__top">
-          <v-sheet class="bg-indigo-lighten-1 px-2 pb-2">
-            <img alt="Eastrong" class="login-panel__logo" :src="logoSrc" />
-          </v-sheet>
-
-          <div class="login-panel__lang">
-            <v-icon color="#94a3b8" icon="mdi-earth" size="14" />
+        <div class="login-navbar__actions">
+          <div class="login-navbar__lang">
+            <v-icon color="#cbd5e1" icon="mdi-earth" size="17" />
 
             <v-select
-              class="login-panel__lang-field"
+              class="login-navbar__lang-select"
               density="compact"
               hide-details
               item-title="title"
@@ -46,81 +20,118 @@
               :items="langItems"
               menu-icon="mdi-chevron-down"
               :model-value="current"
-              variant="outlined"
+              variant="plain"
               @update:model-value="changeAppLanguage"
             />
           </div>
-        </div>
 
-        <div class="login-panel__form">
-          <div class="login-panel__welcome">
-            <div class="login-panel__access">
-              <span class="login-panel__access-dot" />
-              {{ l('portalAccess') }}
+          <span class="login-navbar__divider" />
+
+          <span class="login-navbar__portal">{{ l('internalPortal') }}</span>
+        </div>
+      </header>
+
+      <!-- 主体：左侧介绍 + 右侧登录 -->
+      <main class="login-body">
+        <section class="login-hero">
+          <div class="login-hero__content">
+            <h1 class="login-hero__title">{{ l('heroTitle') }}</h1>
+            <span class="login-hero__underline" />
+            <p class="login-hero__desc">{{ l('heroDesc') }}</p>
+
+            <div class="login-hero__features">
+              <div v-for="item in features" :key="item.title" class="login-feature">
+                <div class="login-feature__icon">
+                  <v-icon :icon="item.icon" size="28" />
+                </div>
+
+                <div class="login-feature__text">
+                  <div class="login-feature__title">{{ item.title }}</div>
+                  <p class="login-feature__desc">{{ item.desc }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="login-panel">
+          <div class="login-auth">
+            <div class="login-auth__avatar">
+              <v-icon icon="mdi-account" size="38" />
             </div>
 
-            <h2>{{ l('signInTitle') }}</h2>
-            <p>{{ l('signInSubtitle') }}</p>
-          </div>
-
-          <v-form ref="refLoginForm" class="login-form" @submit.prevent="loginHandle">
-            <label class="login-form__label">{{ l('label.email') }}</label>
-
-            <v-text-field
-              v-model="email"
-              class="login-form__field"
-              clearable
-              density="comfortable"
-              hide-details="auto"
-              :placeholder="l('placeholder.email')"
-              prepend-inner-icon="mdi-email-outline"
-              :rules="emailRules"
-              variant="outlined"
-            />
-
-            <div class="login-form__password-row">
-              <label class="login-form__label">{{ l('label.password') }}</label>
-              <a class="login-form__forgot" href="#" @click.prevent>{{ l('forgotPassword') }}</a>
+            <div class="login-auth__welcome">
+              <h2>{{ l('signInTitle') }}</h2>
+              <p>{{ l('signInSubtitle') }}</p>
             </div>
 
-            <v-text-field
-              v-model="pwd"
-              :append-inner-icon="pwdVis ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
-              class="login-form__field"
-              density="comfortable"
-              hide-details="auto"
-              :placeholder="l('placeholder.password')"
-              prepend-inner-icon="mdi-lock-outline"
-              :rules="pwdRules"
-              :type="pwdVis ? 'text' : 'password'"
-              variant="outlined"
-              @click:append-inner="pwdVis = !pwdVis"
-            />
+            <v-form ref="refLoginForm" class="login-form" @submit.prevent="loginHandle">
+              <label class="login-form__label">{{ l('label.email') }}</label>
 
-            <v-btn
-              block
-              class="login-form__submit"
-              :loading="loading"
-              size="large"
-              type="submit"
-              variant="flat"
-            >
-              {{ l('submitBtn') }}
-              <v-icon end icon="mdi-arrow-right" size="16" />
-            </v-btn>
-          </v-form>
-        </div>
+              <v-text-field
+                v-model="email"
+                class="login-form__field"
+                clearable
+                density="comfortable"
+                hide-details="auto"
+                :placeholder="l('placeholder.email')"
+                prepend-inner-icon="mdi-account-outline"
+                :rules="emailRules"
+                variant="outlined"
+              />
 
-        <div class="login-panel__footer">
-          <span>{{ l('copyright') }}</span>
+              <label class="login-form__label login-form__label--password">
+                {{ l('label.password') }}
+              </label>
 
-          <div class="login-panel__links">
-            <button type="button" @click="supportOpen = true">{{ l('help') }}</button>
-            <a href="/privacy" rel="noopener noreferrer" target="_blank">{{ l('p2') }}</a>
-            <a href="#" @click.prevent>{{ l('terms') }}</a>
+              <v-text-field
+                v-model="pwd"
+                :append-inner-icon="pwdVis ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+                class="login-form__field"
+                density="comfortable"
+                hide-details="auto"
+                :placeholder="l('placeholder.password')"
+                prepend-inner-icon="mdi-lock-outline"
+                :rules="pwdRules"
+                :type="pwdVis ? 'text' : 'password'"
+                variant="outlined"
+                @click:append-inner="pwdVis = !pwdVis"
+              />
+
+              <v-btn
+                block
+                class="login-form__submit"
+                :loading="loading"
+                size="large"
+                type="submit"
+                variant="flat"
+              >
+                {{ l('submitBtn') }}
+                <v-icon end icon="mdi-arrow-right" size="18" />
+              </v-btn>
+            </v-form>
+
+            <div class="login-auth__secure">
+              <v-icon color="#0f2c59" icon="mdi-shield-check-outline" size="17" />
+              <span>{{ l('secureLogin') }}</span>
+            </div>
           </div>
+        </section>
+      </main>
+
+      <!-- 全宽底部栏 -->
+      <footer class="login-footer">
+        <span class="login-footer__copyright">{{ l('copyright') }}</span>
+
+        <div class="login-footer__links">
+          <a href="/privacy" rel="noopener noreferrer" target="_blank">{{ l('p2') }}</a>
+          <span class="login-footer__sep" />
+          <a href="#" @click.prevent>{{ l('terms') }}</a>
+          <span class="login-footer__sep" />
+          <button type="button" @click="supportOpen = true">{{ l('help') }}</button>
+          <v-icon class="login-footer__help" icon="mdi-help-circle-outline" size="16" @click="supportOpen = true" />
         </div>
-      </section>
+      </footer>
     </div>
 
     <v-dialog v-model="supportOpen" max-width="440">
@@ -173,7 +184,6 @@
   import { useRoute, useRouter } from 'vue-router'
   import { useLocale } from 'vuetify'
   import { login } from '@/api/login'
-  import bgImg from '@/assets/images/login/bg.jpg'
   import logoSrc from '@/assets/images/login/logo.png'
   import { useAppStore } from '@/stores/app'
   import { clearAuthSession, setAuthSession } from '@/utils/authSession'
@@ -198,31 +208,29 @@
   const changeAppLanguage = inject('changeAppLanguage')
 
   const l = key => t(`$vuetify.custom.loginPage.${key}`)
-  const heroBg = `linear-gradient(to right, rgb(15 44 89 / 0.4), rgb(15 44 89 / 0.15)), url(${bgImg})`
 
+  /** 英文项显示完整名 English (US)；其余语言去掉括号里的英文说明，避免混用 */
+  const shortLangName = key => String(l(key)).split(' (', 1)[0]
   const langItems = computed(() => [
     { title: l('langEn'), value: 'en' },
-    { title: l('langZhHant'), value: 'zhHant' },
-    { title: l('langZhHans'), value: 'zhHans' },
-    { title: l('langVi'), value: 'vi' },
+    { title: shortLangName('langZhHant'), value: 'zhHant' },
+    { title: shortLangName('langZhHans'), value: 'zhHans' },
+    { title: shortLangName('langVi'), value: 'vi' },
   ])
 
   const features = computed(() => [
     {
-      icon: 'mdi-calendar-check',
-      iconColor: '#fff',
+      icon: 'mdi-chart-line',
       title: l('feature1Title'),
       desc: l('feature1Desc'),
     },
     {
-      icon: 'mdi-compass',
-      iconColor: '#7dd3fc',
+      icon: 'mdi-shield-check-outline',
       title: l('feature2Title'),
       desc: l('feature2Desc'),
     },
     {
-      icon: 'mdi-file-document',
-      iconColor: '#fff',
+      icon: 'mdi-chart-pie',
       title: l('feature3Title'),
       desc: l('feature3Desc'),
     },
@@ -303,370 +311,365 @@
 </script>
 
 <style scoped lang="scss">
+  $navy: #0f2c59;
+  $navy-dark: #0b2246;
+  $ink: #0f172a;
+
   .login-app {
-    background: #f1f5f9;
+    background: #fff;
   }
 
   .login-page {
     display: flex;
+    flex-direction: column;
     min-height: 100dvh;
     width: 100%;
   }
 
-  .login-hero {
-    position: relative;
-    flex: 0 0 58%;
+  /* ===== 顶部导航栏 ===== */
+  .login-navbar {
+    flex: 0 0 56px;
     display: flex;
-    flex-direction: column;
+    align-items: center;
     justify-content: space-between;
-    padding: 0 56px 50px;
+    gap: 16px;
+    height: 56px;
+    padding: 0 40px;
+    background: $navy;
     color: #fff;
-    overflow: hidden;
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
   }
 
-  .login-hero__overlay {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(to top, rgb(10 29 60 / 0.8), transparent 45%, rgb(12 74 110 / 0.3));
-    pointer-events: none;
+  .login-navbar__logo {
+    height: 44px;
+    width: auto;
+    max-width: none;
+    display: block;
+    object-fit: contain;
   }
 
-  .login-hero__center {
-    position: relative;
-    z-index: 1;
-    flex: 1;
+  .login-navbar__actions {
     display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 32px;
-    max-width: 672px;
-    padding: 48px 0 32px;
-  }
-
-  .login-hero__intro {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     gap: 16px;
   }
 
-  .login-hero__chip {
-    display: inline-flex;
+  .login-navbar__lang {
+    display: flex;
     align-items: center;
-    gap: 8px;
-    width: auto;
-    padding: 6px 14px;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.2);
-    border: 1px solid rgb(255 255 255 / 0.3);
+    gap: 6px;
+    color: #e2e8f0;
+  }
+
+  .login-navbar__lang-select {
+    width: 136px;
+    flex: none;
     color: #fff;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    backdrop-filter: blur(12px);
+  }
+
+  .login-navbar__lang-select :deep(.v-field) {
+    color: #fff;
+  }
+
+  .login-navbar__lang-select :deep(.v-field__input),
+  .login-navbar__lang-select :deep(.v-select__selection-text) {
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .login-navbar__lang-select :deep(.v-field__append-inner .v-icon) {
+    color: #cbd5e1;
+  }
+
+  .login-navbar__divider {
+    width: 1px;
+    height: 20px;
+    background: rgb(255 255 255 / 0.28);
+  }
+
+  .login-navbar__portal {
+    padding: 7px 18px;
+    border: 1px solid rgb(255 255 255 / 0.28);
+    border-radius: 8px;
+    background: rgb(255 255 255 / 0.06);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* ===== 主体 ===== */
+  .login-body {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  .login-hero {
+    position: relative;
+    flex: 0 0 53%;
+    display: flex;
+    align-items: center;
+    padding: 48px 56px;
+    background:
+      radial-gradient(circle at 80% 25%, rgba(255, 255, 255, 0.85) 0%, rgba(226, 234, 242, 0.4) 45%, rgba(212, 224, 236, 0.65) 100%),
+      linear-gradient(135deg, #f1f5f9 0%, #e4ebf2 55%, #d6e1ec 100%);
+    overflow: hidden;
+  }
+
+  /* 设计稿的建筑网格纹理 */
+  .login-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, rgba(10, 37, 64, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(10, 37, 64, 0.03) 1px, transparent 1px);
+    background-repeat: repeat;
+    background-size: 48px 48px;
+    pointer-events: none;
+  }
+
+  .login-hero__content {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 560px;
   }
 
   .login-hero__title {
     margin: 0;
-    color: #fff;
-    font-size: 48px;
-    font-weight: 900;
-    line-height: 1.1;
-    letter-spacing: -0.025em;
-    text-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+    color: $navy;
+    font-size: 42px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+  }
+
+  .login-hero__underline {
+    display: block;
+    width: 42px;
+    height: 4px;
+    margin: 18px 0 20px;
+    border-radius: 4px;
+    background: #2563eb;
   }
 
   .login-hero__desc {
-    margin: 0;
-    color: #f1f5f9;
-    font-size: 16px;
-    font-weight: 400;
-    line-height: 1.625;
-    text-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+    margin: 0 0 32px;
+    color: #475569;
+    font-size: 15px;
+    line-height: 1.65;
   }
 
   .login-hero__features {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
-    max-width: 672px;
-    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
 
   .login-feature {
     display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 16px;
-    border-radius: 16px;
-    background: rgb(255 255 255 / 0.85);
-    border: 1px solid rgb(255 255 255 / 0.6);
-    backdrop-filter: blur(16px);
-    box-shadow: 0 10px 24px rgb(15 44 89 / 0.12);
+    align-items: flex-start;
+    gap: 14px;
+    width: 100%;
+    max-width: 420px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: #fff;
+    border: 1px solid #e8edf4;
+    box-shadow: 0 6px 18px rgb(15 44 89 / 0.06);
   }
 
   .login-feature__icon {
-    width: 36px;
-    height: 36px;
+    flex: 0 0 56px;
+    width: 56px;
+    height: 56px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 12px;
-    background: #0f2c59;
-    color: #fff;
-    box-shadow: 0 1px 2px rgb(15 44 89 / 0.2);
+    border-radius: 50%;
+    background: #e8f0fe;
+    color: $navy;
+  }
+
+  .login-feature__text {
+    min-width: 0;
   }
 
   .login-feature__title {
-    color: #0f2c59;
-    font-size: 12px;
+    color: $navy;
+    font-size: 14px;
     font-weight: 700;
-  }
-
-  .login-feature__desc {
-    margin: 0;
-    color: #475569;
-    font-size: 11px;
     line-height: 1.4;
   }
 
+  .login-feature__desc {
+    margin: 3px 0 0;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  /* ===== 右侧登录面板 ===== */
   .login-panel {
     flex: 1;
     display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 20px 56px;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 48px;
     background: #fff;
-    border-left: 1px solid #e2e8f0;
   }
 
-  .login-panel__top {
+  .login-auth {
+    width: 100%;
+    max-width: 340px;
+  }
+
+  .login-auth__avatar {
+    width: 68px;
+    height: 68px;
+    margin: 0 auto 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: $navy;
+    color: #fff;
+  }
+
+  .login-auth__welcome {
+    text-align: center;
+    margin-bottom: 30px;
+  }
+
+  .login-auth__welcome h2 {
+    margin: 0 0 8px;
+    color: $navy;
+    font-size: 27px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .login-auth__welcome p {
+    margin: 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .login-form__label {
+    display: block;
+    margin-bottom: 8px;
+    color: $ink;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .login-form__label--password {
+    margin-top: 22px;
+  }
+
+  .login-form__field :deep(.v-field) {
+    --v-field-border-opacity: 1;
+    background: #fff;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+
+  .login-form__field :deep(.v-field__outline) {
+    color: #cbd5e1;
+  }
+
+  .login-form__field :deep(.v-field--focused .v-field__outline) {
+    color: $navy;
+  }
+
+  .login-form__field :deep(.v-field__prepend-inner .v-icon) {
+    color: #94a3b8;
+  }
+
+  .login-form__field :deep(input)::placeholder {
+    color: #a3afbf;
+  }
+
+  .login-form__submit {
+    margin-top: 28px;
+    height: 46px !important;
+    background: $navy !important;
+    color: #fff !important;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    border-radius: 8px;
+    box-shadow: 0 8px 18px rgb(15 44 89 / 0.18);
+  }
+
+  .login-form__submit:hover {
+    background: $navy-dark !important;
+  }
+
+  .login-auth__secure {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 18px;
+    color: #64748b;
+    font-size: 11px;
+  }
+
+  /* ===== 底部栏 ===== */
+  .login-footer {
+    flex: 0 0 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
     min-height: 48px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #f1f5f9;
-  }
-
-  .login-panel__logo {
-    width: 200px;
-    max-width: 200px;
-    display: block;
-  }
-
-  .login-panel__lang {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .login-panel__lang-field {
-    width: 210px;
-    flex: none;
-  }
-
-  .login-panel__lang-field :deep(.v-input__control) {
-    height: 32px;
-    min-height: 32px;
-  }
-
-  .login-panel__lang-field :deep(.v-field) {
-    --v-field-padding-start: 16px;
-    --v-field-padding-end: 4px;
-    --v-field-input-padding-top: 0;
-    --v-field-input-padding-bottom: 0;
-    height: 32px;
-    min-height: 32px !important;
+    padding: 12px 40px;
+    border-top: 1px solid #e8edf4;
     background: #f8fafc;
-    border-radius: 8px;
-    font-size: 12px;
-    font-weight: 600;
-    color: #334155;
-  }
-
-  .login-panel__lang-field :deep(.v-field__outline) {
-    --v-field-border-opacity: 1;
-    color: #e2e8f0;
-  }
-
-  .login-panel__lang-field :deep(.v-field--focused .v-field__outline) {
-    color: #0f2c59;
-  }
-
-  .login-panel__lang-field :deep(.v-field__input) {
-    min-height: 32px !important;
-    padding: 0 0 0 16px;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 20px;
-  }
-
-  .login-panel__lang-field :deep(.v-select__selection) {
-    margin-inline-start: 0;
-    padding-left: 2px;
-  }
-
-  .login-panel__lang-field :deep(.v-select__selection-text) {
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 20px;
-  }
-
-  .login-panel__lang-field :deep(.v-field__append-inner) {
-    padding-top: 0;
-    align-self: center;
-  }
-
-  .login-panel__lang-field :deep(.v-icon) {
-    font-size: 16px;
-    opacity: 0.7;
-  }
-
-  .login-panel__form {
-    width: 100%;
-    max-width: 448px;
-    margin: 32px auto;
-  }
-
-  .login-panel__welcome {
-    margin-bottom: 32px;
-  }
-
-  .login-panel__access {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 12px;
-    border-radius: 999px;
-    background: #f0f5fa;
-    border: 1px solid #e1ebf5;
-    color: #0f2c59;
-    font-size: 12px;
-    font-weight: 700;
-  }
-
-  .login-panel__access-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #0f2c59;
-  }
-
-  .login-panel__welcome h2 {
-    margin: 12px 0 6px;
-    color: #0f172a;
-    font-size: 30px;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-  }
-
-  .login-panel__welcome p {
-    color: #64748b;
-    font-size: 12px;
-  }
-
-  .login-form__label {
-    display: block;
-    margin-bottom: 6px;
-    color: #334155;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .login-form__password-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 32px;
-  }
-
-  .login-form__forgot {
-    color: #0f2c59;
-    font-size: 12px;
-    font-weight: 700;
-    text-decoration: none;
-  }
-
-  .login-form__forgot:hover {
-    text-decoration: underline;
-  }
-
-  .login-form__field {
-    margin-bottom: 4px;
-  }
-
-  .login-form__field :deep(.v-field) {
-    --v-field-border-opacity: 1;
-    background: #f8fafc;
-    border-radius: 12px;
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  .login-form__field :deep(.v-field--focused) {
-    background: #fff;
-  }
-
-  .login-form__submit {
-    margin-top: 32px;
-    height: 48px !important;
-    background: #0f2c59 !important;
-    color: #fff !important;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 0;
-    text-transform: none;
-    border-radius: 12px;
-    box-shadow: 0 10px 20px rgb(15 44 89 / 0.2);
-  }
-
-  .login-form__submit:hover {
-    background: #1e3a8a !important;
-  }
-
-  .login-panel__footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding-top: 20px;
-    border-top: 1px solid #f1f5f9;
     color: #94a3b8;
     font-size: 11px;
   }
 
-  .login-panel__links {
+  .login-footer__links {
     display: flex;
-    gap: 16px;
+    align-items: center;
+    gap: 14px;
   }
 
-  .login-panel__links a,
-  .login-panel__links button {
+  .login-footer__links a,
+  .login-footer__links button {
     padding: 0;
     border: 0;
     background: transparent;
-    color: #94a3b8;
+    color: #64748b;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 500;
     cursor: pointer;
     text-decoration: none;
   }
 
-  .login-panel__links a:hover,
-  .login-panel__links button:hover {
-    color: #0f2c59;
+  .login-footer__links a:hover,
+  .login-footer__links button:hover {
+    color: $navy;
   }
 
+  .login-footer__sep {
+    width: 1px;
+    height: 12px;
+    background: #cbd5e1;
+  }
+
+  .login-footer__help {
+    color: #94a3b8;
+    cursor: pointer;
+  }
+
+  /* ===== 支持弹窗 ===== */
   .login-support__header {
     display: flex;
     align-items: center;
@@ -716,27 +719,41 @@
   }
 
   @media (max-width: 1100px) {
-    .login-page {
+    .login-navbar {
+      padding: 0 24px;
+    }
+
+    .login-body {
       flex-direction: column;
     }
 
     .login-hero {
       flex: none;
-      min-height: 520px;
-      padding: 32px 32px 50px;
+      padding: 40px 32px;
     }
 
     .login-hero__title {
       font-size: 32px;
     }
 
-    .login-hero__features {
-      grid-template-columns: 1fr;
+    .login-panel {
+      padding: 40px 24px;
     }
 
-    .login-panel {
-      padding: 32px 24px;
-      border-left: 0;
+    .login-footer {
+      padding: 12px 24px;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .login-hero__title {
+      font-size: 27px;
+    }
+
+    .login-footer {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
     }
   }
 </style>

@@ -1,5 +1,6 @@
 import bookingPageEdit from './blocks/bookingPage/editEn'
 import dashboardPage from './blocks/dashboardPage/en'
+import eastrong from './blocks/eastrong/en'
 import partyGroup from './blocks/partyGroup/en'
 import partyRole from './blocks/partyRole/en'
 import systemPage from './blocks/systemPage/en'
@@ -13,6 +14,8 @@ export default {
     },
     dataTable: {
       filter: 'FILTER',
+      selectAll: 'Select All',
+      blank: '(Blank)',
       menus: {
         inputLabel: 'Search Items',
         inputPlaceholder: 'Search items',
@@ -107,7 +110,7 @@ export default {
     loginPage: {
       title: 'Sign in',
       label: {
-        email: 'Email Address / Account ID',
+        email: 'Email / Staff ID',
         password: 'Password',
       },
       err: {
@@ -115,7 +118,7 @@ export default {
         password: 'Password is required.',
       },
       placeholder: {
-        email: 'Enter your email',
+        email: 'Enter your email or staff ID',
         password: 'Enter your password',
       },
       forgotPassword: 'Forgot password?',
@@ -137,27 +140,29 @@ export default {
       desc: 'OneStop Connections, is on a mission is to deliver seamless, secure, real-time data fuelled connections that power the logistics of delivery. We do this via our suite of industry leading software solutions, powered by real time data for through-the-line visibility & efficiency.',
       ssl: 'Secure 256-Bit SSL Encryption',
       portalAccess: 'Portal Access',
-      signInTitle: 'Sign In to Your Account',
-      signInSubtitle: 'Welcome back! Please enter your details to access your portal.',
+      internalPortal: 'Internal Portal',
+      secureLogin: 'Secure login with company credentials',
+      signInTitle: 'Welcome back',
+      signInSubtitle: 'Sign in to access your internal platform.',
       brandSubtitle: 'Global Freight & E-Booking Platform',
       operational: 'Booking API & Port Data:',
       operationalStatus: 'Operational',
       heroBadge: 'Smart Maritime Freight Network',
-      heroTitle: 'Seamless Ocean Freight & Online Booking Management',
-      heroDesc:
-        'Streamline your container bookings, track real-time vessel schedules, and manage shipping documentation with complete transparency across global ports.',
-      feature1Title: 'Instant E-Booking',
-      feature1Desc: 'Direct container booking submission and fast SO confirmation.',
-      feature2Title: 'Live Track & Trace',
-      feature2Desc: 'Real-time container milestone updates and ETA vessel tracking.',
-      feature3Title: 'SI & Shipping Documents',
-      feature3Desc: 'Simplified Shipping Instruction upload and verification.',
+      heroTitle: 'Unified Internal Platform',
+      heroDesc: 'Empowering teams and operations with data, control and clarity.',
+      feature1Title: 'Data Analytics & Insights',
+      feature1Desc: 'Real-time insights into business performance, operations and key metrics.',
+      feature2Title: 'Workflow & Governance',
+      feature2Desc:
+        'Manage tasks, approvals and compliance with structured workflows and alerts.',
+      feature3Title: 'Cross-Functional Reporting',
+      feature3Desc: 'Custom reports and analytics across departments, teams, regions and more.',
       teuValue: '120,000+',
       teuLabel: 'TEUs Handled Annually',
       network: 'Authorized Logistics Network',
-      copyright: '© 2026 Eastrong Logistics Platform. All rights reserved.',
-      help: 'Help & Support',
-      terms: 'Terms',
+      copyright: '© 2025 Eastrong. All rights reserved.',
+      help: 'Support',
+      terms: 'Terms of Use',
       supportTitle: 'Customer Support & Operations',
       supportIntro:
         'Need assistance with your booking account or ocean freight inquiries? Reach our operations team:',
@@ -248,6 +253,7 @@ export default {
       reset: 'Reset',
     },
     dashboardPage,
+    eastrong,
     poPage: {
       title: {
         list: 'PO List',
