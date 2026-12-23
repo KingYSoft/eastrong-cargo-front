@@ -15,7 +15,7 @@
 
         <button class="upload-main-btn" type="button" @click="openUploadDialog">
           <v-icon icon="mdi-cloud-upload-outline" size="18" />
-          {{ L('upload.uploadFour') }}
+          {{ L('upload.uploadExcel') }}
         </button>
       </div>
     </div>
@@ -32,97 +32,10 @@
       </article>
     </section>
 
-    <!-- 上传历史 -->
-    <article class="edash-card">
-      <div class="edash-panel__header">
-        <div class="edash-panel__title">{{ L('upload.historyTitle') }}</div>
-        <span class="edash-panel__select">{{ L('upload.byWeek') }}</span>
-      </div>
-
-      <!-- 已应用列筛选 chips -->
-      <div v-if="appliedChips.length > 0" class="upload-applied-bar">
-        <button class="upload-applied-bar__clear" type="button" @click="clearAllFilters">
-          {{ L('tableFilter.clearAll') }}
-        </button>
-
-        <span class="upload-applied-bar__label">{{ L('tableFilter.applied') }}:</span>
-
-        <span v-for="chip in appliedChips" :key="`${chip.field}-${chip.value}`" class="upload-applied-chip">
-          {{ chip.label }}
-          <v-icon icon="mdi-close" size="14" @click="removeChip(chip)" />
-        </span>
-      </div>
-
-      <div class="upload-table-wrap">
-        <v-data-table
-          v-model:page="currentPage"
-          class="table-filter upload-vtable"
-          density="compact"
-          :headers="tableHeaders"
-          hide-default-footer
-          item-value="week"
-          :items="displayRows"
-          :items-per-page="pageSize"
-        >
-          <!-- 表头：复用 ebooking 表头组件（漏斗筛选 + hover 排序箭头） -->
-          <template
-            v-for="col in columns"
-            :key="`header-${col.field}`"
-            #[`header.${col.field}`]="slotProps"
-          >
-            <FDataTableHeaders
-              :get-available-items="getAvailableItems"
-              :selected-values="columnFilters[col.field]"
-              :slot-props="slotProps"
-              :source-items="history"
-              @update:filter="setColumnFilter"
-            />
-          </template>
-
-          <!-- 四份文件状态列：Success 徽章 -->
-          <template
-            v-for="field in STATUS_FIELDS"
-            :key="`item-${field}`"
-            #[`item.${field}`]="{ item }"
-          >
-            <span class="edash-chip edash-chip--ok">{{ L(item[field]) }}</span>
-          </template>
-        </v-data-table>
-      </div>
-
-      <!-- 分页（与首页一致：Showing + 页码） -->
-      <div class="upload-pagination">
-        <span>
-          {{ L('tableFilter.showing', { from: showingFrom, to: showingTo, total: displayRows.length }) }}
-        </span>
-
-        <div class="upload-pagination__pages">
-          <button :disabled="currentPage === 1" type="button" @click="currentPage--">
-            <v-icon icon="mdi-chevron-left" size="15" />
-          </button>
-
-          <template v-for="(page, index) in visiblePages" :key="`${page}-${index}`">
-            <span v-if="page === '...'" class="upload-pagination__ellipsis">...</span>
-
-            <button
-              v-else
-              :class="{ 'is-active': page === currentPage }"
-              type="button"
-              @click="currentPage = page"
-            >
-              {{ page }}
-            </button>
-          </template>
-
-          <button :disabled="currentPage === totalPages" type="button" @click="currentPage++">
-            <v-icon icon="mdi-chevron-right" size="15" />
-          </button>
-        </div>
-      </div>
-    </article>
+    <ArImportHistory ref="history" />
 
     <!-- 统一上传弹框：4 个模板分别上传 -->
-    <v-dialog v-model="uploadDialog" max-width="560" @after-leave="resetUploadDialog">
+    <v-dialog v-model="uploadDialog" max-width="560" :persistent="uploading" @after-leave="resetUploadDialog">
       <v-card class="upload-dialog">
         <v-card-title class="upload-dialog__title">
           <v-icon class="mr-2" icon="mdi-cloud-upload-outline" size="22" />
@@ -130,7 +43,7 @@
         </v-card-title>
 
         <v-card-text class="upload-dialog__body">
-          <p class="upload-dialog__hint">{{ L('upload.dialogHint') }}</p>
+          <p class="upload-dialog__hint">{{ L(previewMode ? 'upload.previewHint' : 'upload.dialogHint') }}</p>
 
           <div class="upload-dialog__week">
             <span class="upload-dialog__week-label">{{ L('upload.week') }}</span>
@@ -138,6 +51,7 @@
             <FWeekPicker
               v-model:weeks="selectedWeeks"
               class="upload-dialog__week-picker"
+              :disabled="uploading"
               :placeholder="L('upload.weekPlaceholder')"
               single
               :week-label-prefix="L('upload.weekPrefix')"
@@ -157,9 +71,10 @@
                 <v-file-input
                   v-model="selectedFiles[tpl.key]"
                   accept=".xls,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
-                  :aria-label="L('upload.dialogFileLabel')"
+                  :aria-label="`${L('upload.dialogFileLabel')}: ${tpl.name}`"
                   class="upload-dialog__row-input"
                   density="compact"
+                  :disabled="uploading"
                   hide-details
                   hide-input
                   show-size
@@ -177,6 +92,7 @@
                 <button
                   :aria-label="L('upload.dialogRemove')"
                   class="upload-dialog__row-remove"
+                  :disabled="uploading"
                   :title="L('upload.dialogRemove')"
                   type="button"
                   @click.stop="clearFile(tpl.key)"
@@ -187,25 +103,27 @@
             </div>
           </div>
 
-          <div class="upload-dialog__status" :class="{ 'is-ready': isReady }">
+          <div v-if="!fileError" class="upload-dialog__status" :class="{ 'is-ready': isReady }">
             <v-icon :icon="isReady ? 'mdi-check-circle' : 'mdi-information-outline'" size="16" />
-            {{
-              L(isReady ? 'upload.dialogMatched' : 'upload.dialogPartial', {
-                count: selectedFileCount,
-              })
-            }}
+            {{ L(isReady ? 'upload.dialogMatched' : 'upload.dialogPartial', { count: files.length }) }}
           </div>
         </v-card-text>
 
         <v-card-actions class="upload-dialog__actions">
           <v-spacer />
 
-          <v-btn :text="t('$vuetify.custom.dialog.btn.cancel')" variant="text" @click="uploadDialog = false" />
+          <v-btn
+            :disabled="uploading"
+            :text="t('$vuetify.custom.dialog.btn.cancel')"
+            variant="text"
+            @click="uploadDialog = false"
+          />
 
           <v-btn
             color="primary"
-            :disabled="!isReady"
-            :text="L('upload.dialogStart')"
+            :disabled="!isReady || uploading"
+            :loading="uploading"
+            :text="L(previewMode ? 'upload.previewStart' : 'upload.dialogStart')"
             variant="tonal"
             @click="handleUpload"
           />
@@ -216,17 +134,16 @@
 </template>
 
 <script setup>
-  import { computed, reactive, ref } from 'vue'
-  import FDataTableHeaders from '@/components/FDataTableHeaders.vue'
+  import { computed, reactive, ref, watch } from 'vue'
+  import { uploadArReports } from '@/api/ar-report'
+  import ArImportHistory from '@/components/ArImportHistory.vue'
   import FWeekPicker from '@/components/FWeekPicker.vue'
+  import { mapArUploadResult, validateArFiles } from '@/composables/mapArReport'
   import { useEastrongLocale } from '@/composables/useEastrongLocale'
-  import { compareAmounts, useEastrongTable } from '@/composables/useEastrongTable'
-  import {
-    PAGES_TEXT,
-    UPLOAD_HISTORY,
-    UPLOAD_TEMPLATES,
-  } from '@/constants/eastrongPagesMock'
-  import { getIsoWeekKey, listIsoWeekWindow } from '@/utils/isoWeek'
+  import { useReportToast } from '@/composables/useReportToast'
+  import { PAGES_TEXT, UPLOAD_TEMPLATES } from '@/constants/eastrongPagesMock'
+  import { previewMode } from '@/mock/eastrongPreview'
+  import { getIsoWeekKey, listIsoWeekWindow, parseIsoWeekKey } from '@/utils/isoWeek'
 
   defineOptions({ name: 'UploadCenter' })
 
@@ -239,10 +156,12 @@
   })
 
   const { L, t } = useEastrongLocale()
+  const toast = useReportToast()
 
   const text = PAGES_TEXT.upload
   const templates = UPLOAD_TEMPLATES
-  const history = UPLOAD_HISTORY
+  const history = ref(null)
+  const uploading = ref(false)
 
   /* ============================ 统一上传弹框（4 个模板分别上传） ============================ */
   const uploadDialog = ref(false)
@@ -263,6 +182,7 @@
   }
 
   const openUploadDialog = () => {
+    if (uploading.value) return
     resetUploadDialog()
     const [lastWeek, thisWeek] = listIsoWeekWindow(new Date(), 1, 0)
     currentWeek.value = thisWeek.replace('-', ' ')
@@ -270,61 +190,57 @@
     uploadDialog.value = true
   }
 
-  /** 兼容单文件 File 与数组两种模型值，返回用于展示的原始文件名 */
-  const selectedFileName = key => {
+  /** 每个模板只取一个文件，显示和提交使用同一份选择。 */
+  const selectedFile = key => {
     const value = selectedFiles[key]
-    const file = Array.isArray(value) ? value[0] : value
-    return file?.name || ''
+    return Array.isArray(value) ? value[0] : value
   }
-
-  const fileNames = computed(() => templates.map(tpl => selectedFileName(tpl.key)).filter(Boolean))
-  const selectedFileCount = computed(() => fileNames.value.length)
-  const isReady = computed(() =>
-    selectedWeeks.value.length === 1 && selectedFileCount.value > 0 &&
-    fileNames.value.every(name => /\.xlsx?$/i.test(name)),
+  const selectedFileName = key => selectedFile(key)?.name || ''
+  const files = computed(() => templates.map(tpl => selectedFile(tpl.key)).filter(Boolean))
+  const fileError = computed(() => validateArFiles(files.value))
+  const importWeek = computed(() =>
+    selectedWeeks.value.length === 1 ? parseIsoWeekKey(selectedWeeks.value[0]) : null,
   )
+  const isReady = computed(() => Boolean(importWeek.value && files.value.length > 0 && !fileError.value))
+  watch(files, () => {
+    if (fileError.value) toast.error(L(fileError.value))
+  })
 
   /** 移除已选择的单个文件，允许重新选择同一文件 */
   const clearFile = key => {
     selectedFiles[key] = null
   }
 
-  const handleUpload = () => {
-    if (!isReady.value) return
-    // mock：接入接口后在此分别上传 4 个文件并按周归档
-    uploadDialog.value = false
+  const handleUpload = async () => {
+    if (uploading.value || !isReady.value) return
+    if (previewMode) {
+      uploadDialog.value = false
+      return
+    }
+    uploading.value = true
+    const selected = files.value
+    try {
+      const response = await uploadArReports(selected, importWeek.value)
+      const result = mapArUploadResult(response, selected.length)
+      if (!result.success) {
+        const details = result.errors.map(item => {
+          const reason = item.reason || L(item.duplicate ? 'upload.duplicate' : 'upload.unrecognized')
+          return item.name ? `${item.name}: ${reason}` : reason
+        })
+        const message = [result.message, ...details].filter(Boolean).join(' · ')
+        toast.error(message || L(result.duplicate ? 'upload.duplicate' : 'upload.uploadFailed'), response)
+        if (result.batch) history.value?.refresh()
+        return
+      }
+      uploadDialog.value = false
+      toast.success(L('upload.completed'))
+      history.value?.afterUpload()
+    } catch (error) {
+      toast.error(error.response?.data?.msg || L('upload.uploadFailed'), error)
+    } finally {
+      uploading.value = false
+    }
   }
-
-  /* ============================ Upload History 表格 ============================ */
-  const columns = [
-    { field: 'week', label: 'upload.th.week' },
-    { field: 'date', label: 'upload.th.date' },
-    { field: 'main', label: 'upload.th.main' },
-    { field: 'statement', label: 'upload.th.statement' },
-    { field: 'outstanding', label: 'upload.th.outstanding' },
-    { field: 'net', label: 'upload.th.net' },
-    { field: 'rows', label: 'upload.th.rows' },
-    { field: 'operator', label: 'upload.th.operator' },
-  ]
-
-  const STATUS_FIELDS = new Set(['main', 'statement', 'outstanding', 'net'])
-
-  const tableHeaders = computed(() =>
-    columns.map(col => ({
-      key: col.field,
-      title: L(col.label),
-      sortable: true,
-      align: col.field === 'rows' ? 'end' : 'start',
-      sort: col.field === 'rows' ? compareAmounts : undefined,
-      filterLabel: STATUS_FIELDS.has(col.field) ? L : undefined,
-    })),
-  )
-
-  const pageSize = 3
-  const {
-    appliedChips, clearAllFilters, columnFilters, displayRows, getAvailableItems,
-    removeChip, setColumnFilter, currentPage, totalPages, showingFrom, showingTo, visiblePages,
-  } = useEastrongTable(history, tableHeaders, pageSize, () => L('tableFilter.blank'))
 </script>
 
 <style scoped lang="scss">
@@ -396,82 +312,6 @@
     }
 
     :deep(.edash-chip) { flex: 0 0 auto; }
-  }
-
-  .upload-applied-bar {
-    margin-top: 12px;
-    padding: 6px 10px;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    border-bottom: 1px solid #e2e8f0;
-
-    &__clear {
-      padding: 2px 8px;
-      border: 0;
-      border-radius: 4px;
-      background: transparent;
-      color: #2563eb;
-      font-size: 0.72rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    &__label { color: #94a3b8; font-size: 0.72rem; margin-left: 2px; }
-  }
-
-  .upload-applied-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 3px 6px 3px 8px;
-    border: 1px solid #bfdbfe;
-    border-radius: 4px;
-    background: #eff6ff;
-    color: #1d4ed8;
-    font-size: 0.72rem;
-
-    .v-icon { cursor: pointer; }
-  }
-
-  .upload-table-wrap { margin-top: 8px; overflow-x: auto; }
-
-  /* 分页（与首页一致） */
-  .upload-pagination {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px;
-    color: #64748b;
-    font-size: 0.72rem;
-
-    &__pages {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-
-      button {
-        min-width: 28px;
-        height: 28px;
-        padding: 0 6px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border: 1px solid #e2e8f0;
-        border-radius: 6px;
-        background: #fff;
-        color: #475569;
-        font-size: 0.72rem;
-        cursor: pointer;
-
-        &:hover:not(:disabled) { border-color: #2563eb; color: #2563eb; }
-        &:disabled { opacity: 0.45; cursor: not-allowed; }
-        &.is-active { border-color: #2563eb; background: #2563eb; color: #fff; }
-      }
-    }
-
-    &__ellipsis { padding: 0 4px; color: #94a3b8; }
   }
 
   .upload-dialog {
