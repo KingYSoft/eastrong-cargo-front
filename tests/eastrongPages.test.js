@@ -479,6 +479,7 @@ describe('Eastrong 页面', () => {
       statistics: () => Promise.resolve({
         success: true,
         data: {
+          base_currency: 'CNY',
           shipments_count: 65_204, total_ar: 57_566_880.7, total_ap: -11_256_885.84, net: 68_823_766.54,
         },
       }),
@@ -506,7 +507,7 @@ describe('Eastrong 页面', () => {
     expect(wrapper.get('.ship-count').text()).toContain('2 rows')
     expect(wrapper.get('.ship-pagination').text()).toContain('Showing 1-1 of 1')
     expect(wrapper.findAll('.edash-kpi__value').map(card => card.text())).toEqual([
-      '65,204', '57,566,880.70', '-11,256,885.84', '68,823,766.54',
+      '65,204', 'CNY 57,566,880.70', 'CNY -11,256,885.84', 'CNY 68,823,766.54',
     ])
     expect(wrapper.findAllComponents({ name: 'VSelect' })[2].props('items').map(item => item.value)).toEqual([
       '', 'AUD', 'CNY', 'EUR', 'GBP', 'HKD', 'JPY', 'KRW', 'MYR', 'NZD', 'RUB', 'SGD', 'THB', 'TWD', 'USD',
@@ -553,9 +554,9 @@ describe('Eastrong 页面', () => {
     expect(matching).toHaveBeenCalledTimes(3)
     expect(stats).toHaveBeenCalledTimes(2)
     expect(matching.mock.lastCall[0].params).toEqual({
-      nam_job_number: 'JOB42', nam_currency: 'CNY', SkipCount: 0, MaxResultCount: 200,
+      search_keyword: 'JOB42', nam_currency: 'CNY', SkipCount: 0, MaxResultCount: 200,
     })
-    expect(stats.mock.lastCall[0].params).toEqual({ nam_job_number: 'JOB42', nam_currency: 'CNY' })
+    expect(stats.mock.lastCall[0].params).toEqual({ search_keyword: 'JOB42', currency: 'CNY' })
   })
 
   it('运单按账别查客户，翻页沿用已提交条件，重置清空条件并从第一页重新查询', async () => {
@@ -580,28 +581,32 @@ describe('Eastrong 页面', () => {
     expect(matching.mock.lastCall[0].params).toEqual({
       nam_currency: 'USD', SkipCount: 0, MaxResultCount: 200,
     })
-    expect(stats.mock.lastCall[0].params).toEqual({ nam_currency: 'USD' })
+    expect(stats.mock.lastCall[0].params).toEqual({ ar_ap_type: 'AR', currency: 'USD' })
     expect(wrapper.get('tbody').text()).not.toContain('Seller')
     await input.setValue(' Buyer ')
     await form.trigger('submit')
     await flushPromises()
     expect(matching.mock.lastCall[0].params).toEqual({
-      nam_ar_account: 'Buyer', nam_currency: 'USD', SkipCount: 0, MaxResultCount: 200,
+      search_keyword: 'Buyer', nam_currency: 'USD', SkipCount: 0, MaxResultCount: 200,
     })
-    expect(stats.mock.lastCall[0].params).toEqual({ nam_ar_account: 'Buyer', nam_currency: 'USD' })
+    expect(stats.mock.lastCall[0].params).toEqual({
+      search_keyword: 'Buyer', ar_ap_type: 'AR', currency: 'USD',
+    })
     ledger.vm.$emit('update:modelValue', 'AP')
     await input.setValue('Seller')
     await wrapper.get('.ship-pagination__pages button:last-child').trigger('click')
     await flushPromises()
     expect(matching.mock.lastCall[0].params).toEqual({
-      nam_ar_account: 'Buyer', nam_currency: 'USD', SkipCount: 200, MaxResultCount: 200,
+      search_keyword: 'Buyer', nam_currency: 'USD', SkipCount: 200, MaxResultCount: 200,
     })
     await form.trigger('submit')
     await flushPromises()
     expect(matching.mock.lastCall[0].params).toEqual({
-      nam_ap_account: 'Seller', nam_currency: 'USD', SkipCount: 0, MaxResultCount: 200,
+      search_keyword: 'Seller', nam_currency: 'USD', SkipCount: 0, MaxResultCount: 200,
     })
-    expect(stats.mock.lastCall[0].params).toEqual({ nam_ap_account: 'Seller', nam_currency: 'USD' })
+    expect(stats.mock.lastCall[0].params).toEqual({
+      search_keyword: 'Seller', ar_ap_type: 'AP', currency: 'USD',
+    })
     expect(wrapper.get('tbody').text()).not.toContain('Buyer')
     await reset.trigger('click')
     await flushPromises()
