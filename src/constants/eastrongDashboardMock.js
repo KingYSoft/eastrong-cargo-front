@@ -49,12 +49,22 @@ export const EASTRONG_TEXT = EASTRONG_DASHBOARD_TEXT
 /** 当前演示数据只有这一期的应收快照，可能包含往期未结发票。 */
 export const EASTRONG_REPORT_PERIOD = '2026/10'
 
-/** 币种多选，flag / code 为数据值，label 为 i18n key */
+/** 币种选项固定为财务币种字典，不从接口或当前页补全 */
 export const EASTRONG_CURRENCY_OPTIONS = [
-  { value: 'CNY', flag: '🇨🇳', label: 'dashboard.currency.cny' },
-  { value: 'USD', flag: '🇺🇸', label: 'dashboard.currency.usd' },
-  { value: 'EUR', flag: '🇪🇺', label: 'dashboard.currency.eur' },
-  { value: 'HKD', flag: '🇭🇰', label: 'dashboard.currency.hkd' },
+  { value: 'AUD', label: 'dashboard.currency.aud' },
+  { value: 'CNY', label: 'dashboard.currency.cny' },
+  { value: 'EUR', label: 'dashboard.currency.eur' },
+  { value: 'GBP', label: 'dashboard.currency.gbp' },
+  { value: 'HKD', label: 'dashboard.currency.hkd' },
+  { value: 'JPY', label: 'dashboard.currency.jpy' },
+  { value: 'KRW', label: 'dashboard.currency.krw' },
+  { value: 'MYR', label: 'dashboard.currency.myr' },
+  { value: 'NZD', label: 'dashboard.currency.nzd' },
+  { value: 'RUB', label: 'dashboard.currency.rub' },
+  { value: 'SGD', label: 'dashboard.currency.sgd' },
+  { value: 'THB', label: 'dashboard.currency.thb' },
+  { value: 'TWD', label: 'dashboard.currency.twd' },
+  { value: 'USD', label: 'dashboard.currency.usd' },
 ]
 
 /** 分支选项 */

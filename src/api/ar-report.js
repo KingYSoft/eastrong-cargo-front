@@ -20,7 +20,14 @@ export const queryArImportLog = (params, signal) =>
   service({ baseURL, url: '/ar-report/import-log', method: 'get', params, signal })
 
 export const queryArStatistics = (params, signal) =>
-  service({ baseURL, url: '/ar-report/statistics', method: 'get', params, signal })
+  service({
+    baseURL,
+    url: '/ar-report/statistics',
+    method: 'get',
+    params,
+    paramsSerializer: { indexes: null },
+    signal,
+  })
 
 const agingSummaryUrl = '/ar-report/ar-aging-summary'
 
@@ -32,3 +39,6 @@ export const exportArAgingSummary = (params, signal) =>
 
 export const queryNetArApMatching = (params, signal) =>
   service({ baseURL, url: '/ar-report/net-ar-ap-matching', method: 'get', params, signal })
+
+export const queryNetArApMatchingStatistics = (params, signal) =>
+  service({ baseURL, url: '/ar-report/net-ar-ap-matching/statistics', method: 'get', params, signal })

@@ -58,7 +58,7 @@
     </form>
 
     <!-- 汇总卡 -->
-    <section class="edash-kpi-grid">
+    <section :aria-busy="statisticsLoading" class="edash-kpi-grid">
       <article v-for="item in summary" :key="item.key" class="edash-card edash-kpi">
         <div class="edash-kpi__head">
           <span class="edash-kpi__icon" :style="{ color: item.color, background: `${item.color}14` }">
@@ -188,6 +188,8 @@
     compareAmounts, REPORT_PAGE_SIZE as pageSize, REPORT_COLUMN_FILTERS_ENABLED, useEastrongTable,
   } from '@/composables/useEastrongTable'
   import { useNetArApMatching } from '@/composables/useNetArApMatching'
+  import { useNetArApStatistics } from '@/composables/useNetArApStatistics'
+  import { EASTRONG_CURRENCY_OPTIONS } from '@/constants/eastrongDashboardMock'
   import {
     PAGES_TEXT,
     SHIPMENT_COLUMNS,
@@ -223,13 +225,16 @@
       { value: ALL, label: 'common.all' }, { value: 'SEA', label: 'SEA' }, { value: 'AIR', label: 'AIR' }, { value: 'ROA', label: 'ROA' },
     ] },
     { key: 'currency', label: 'shipments.filters.currency', options: [
-      { value: ALL, label: 'common.all' }, { value: 'CNY', label: 'CNY' }, { value: 'USD', label: 'USD' }, { value: 'HKD', label: 'HKD' },
+      { value: ALL, label: 'common.all' },
+      ...EASTRONG_CURRENCY_OPTIONS.map(item => ({ value: item.value, label: item.value })),
     ] },
   ]
 
   const searchPlaceholder = computed(() => L(text.searchPlaceholder))
   const serverTable = previewMode ? null : useNetArApMatching(applied, pageSize)
   const { rows, loading, loadError, retry } = serverTable ?? { rows: ref(SHIPMENT_ROWS) }
+  const statistics = previewMode ? null : useNetArApStatistics(applied)
+  const statisticsLoading = statistics?.loading
 
   function search() {
     applied.value = { ...draft.value, keyword: draft.value.keyword?.trim() || '' }
@@ -245,7 +250,7 @@
     const result = {}
     for (const filter of filters) {
       const options = new Map(filter.options.map(opt => [opt.value, L(opt.label)]))
-      if (!previewMode && filter.key !== 'ledger') {
+      if (!previewMode && filter.key === 'mode') {
         for (const row of rows.value) {
           const value = row[filter.key]
           if (value) options.set(value, value)
@@ -296,7 +301,13 @@
   const { currentPage, total, totalPages, showingFrom, showingTo, visiblePages } = serverTable ?? table
 
   // 统计卡由独立接口提供，不使用匹配总数或当页金额。
-  const summary = previewMode ? SHIPMENT_SUMMARY : SHIPMENT_SUMMARY.map(item => ({ ...item, value: '—' }))
+  const summary = computed(() => {
+    if (previewMode) {
+      return SHIPMENT_SUMMARY
+    }
+    const values = statistics.summary.value
+    return SHIPMENT_SUMMARY.map(item => ({ ...item, value: values[item.key] || '—' }))
+  })
 </script>
 
 <style scoped lang="scss">

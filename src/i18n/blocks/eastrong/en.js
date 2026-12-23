@@ -38,11 +38,15 @@ export default {
       period: 'Period',
       currency: 'Currency',
       branch: 'Branch',
+      localCurrency: 'Local Currency',
       agingMethod: 'Aging Method',
       groupBy: 'Group By',
       allBranches: 'All Branches',
     },
-    currency: { cny: 'CNY', usd: 'USD', eur: 'EUR', hkd: 'HKD' },
+    currency: {
+      aud: 'AUD', cny: 'CNY', eur: 'EUR', gbp: 'GBP', hkd: 'HKD', jpy: 'JPY', krw: 'KRW',
+      myr: 'MYR', nzd: 'NZD', rub: 'RUB', sgd: 'SGD', thb: 'THB', twd: 'TWD', usd: 'USD',
+    },
     groupBy: { agent: 'Agent', account: 'Account', branch: 'Branch' },
     kpi: {
       totalDue: 'Total Due',
@@ -62,6 +66,7 @@ export default {
     kpiNotes: {
       allImports: 'All imports',
       exchange: 'At [[period]] · up [[change]]',
+      exchangeDown: 'At [[period]] · down [[change]]',
       ofTotal: '[[percent]] of Total Due',
       exchangeRate: 'At [[period]] Exchange Rate',
     },
@@ -69,6 +74,7 @@ export default {
     topAgentsNote: 'Top 12 agents represent [[percent]] of total overdue AR.',
     agingBucketsByCurrency: 'Aging Buckets by Currency',
     outstandingCnyEquivalent: 'Outstanding (CNY Equivalent)',
+    outstandingLocal: 'Outstanding ([[currency]])',
     series: { cnyLocal: 'CNY (Local)', usdEquivalent: 'USD (Equivalent)' },
     detailedArTransactions: 'Detailed AR Transactions (Preview)',
     showingTransactions: 'Showing [[from]]-[[to]] of [[total]] transactions',
@@ -151,6 +157,7 @@ export default {
     pageRows: '[[count]] rows on this page',
     showingMatches: 'Showing [[from]]-[[to]] of [[total]] matches',
     loadFailed: 'Could not load shipments. Please try again.',
+    statisticsFailed: 'Could not load shipment statistics. Please try again.',
     columns: {
       etd: 'ETD',
       invoiceDate: 'Invoice Date',
