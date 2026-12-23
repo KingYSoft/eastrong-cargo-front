@@ -139,6 +139,15 @@
     &__value { color: #0f172a; font-size: 1.6rem; font-weight: 700; }
   }
 
+  &-report-table {
+    > .v-table__wrapper {
+      max-height: 400px;
+      overflow: auto;
+    }
+
+    .v-data-table-footer__items-per-page { display: none; }
+  }
+
   &-table {
     width: 100%;
     margin-top: 16px;

@@ -11,8 +11,9 @@
       </div>
 
       <div class="ardash__head-actions">
-        <button class="ardash__action" type="button" @click="refreshData">
-          <v-icon :class="{ 'is-spinning': refreshing }" icon="mdi-refresh" size="16" />
+        <button :aria-busy="refreshing || statisticsLoading" class="ardash__action" type="button" @click="refreshData">
+          <v-progress-circular v-if="refreshing || statisticsLoading" indeterminate size="16" width="2" />
+          <v-icon v-else icon="mdi-refresh" size="16" />
           <span>{{ L(text.refreshData) }}</span>
         </button>
 
@@ -24,19 +25,27 @@
         <v-menu location="bottom end">
           <template #activator="{ props }">
             <button
+              :aria-busy="exporting"
               :aria-label="L(text.moreActions)"
               class="ardash__action ardash__action--icon"
               type="button"
               v-bind="props"
             >
-              <v-icon icon="mdi-dots-horizontal" size="18" />
+              <v-progress-circular v-if="exporting" indeterminate size="16" width="2" />
+              <v-icon v-else icon="mdi-dots-horizontal" size="18" />
             </button>
           </template>
 
           <v-list density="compact" min-width="190">
             <v-list-item prepend-icon="mdi-cog-outline" :title="L(text.customize)" @click="goSettings" />
             <v-list-item prepend-icon="mdi-open-in-new" :title="L(text.drillToInvoice)" @click="goShipments" />
-            <v-list-item prepend-icon="mdi-download" :title="L(text.export)" @click="exportCsv" />
+
+            <v-list-item
+              :disabled="exportDisabled"
+              prepend-icon="mdi-download"
+              :title="L(text.export)"
+              @click="exportTransactions"
+            />
           </v-list>
         </v-menu>
       </div>
@@ -50,7 +59,7 @@
         <FDatePicker
           v-model:date-value="filters.period"
           class="ardash-filter__date"
-          :date-props="{ placeholder: '', clearable: false }"
+          :date-props="{ placeholder: L('common.all'), clearable: !previewMode }"
           :min-width="'100%'"
           type="month"
           value-format="yyyy/MM"
@@ -96,6 +105,7 @@
           v-model="filters.branch"
           class="ardash-filter__select"
           density="compact"
+          :disabled="!previewMode"
           hide-details
           :items="branchItems"
           variant="outlined"
@@ -108,9 +118,11 @@
         <v-select
           v-model="filters.agingMethod"
           class="ardash-filter__select"
+          :clearable="!previewMode"
           density="compact"
           hide-details
           :items="agingMethodItems"
+          :placeholder="L('common.all')"
           variant="outlined"
         />
       </label>
@@ -122,6 +134,7 @@
           v-model="filters.groupBy"
           class="ardash-filter__select"
           density="compact"
+          :disabled="!previewMode"
           hide-details
           :items="groupByItems"
           variant="outlined"
@@ -130,7 +143,7 @@
     </section>
 
     <!-- 指标卡 -->
-    <section class="ardash__kpis">
+    <section :aria-busy="statisticsLoading" class="ardash__kpis">
       <article v-for="kpi in kpis" :key="kpi.key" class="ardash-kpi">
         <span
           class="ardash-kpi__icon"
@@ -141,8 +154,8 @@
 
         <div class="ardash-kpi__body">
           <span class="ardash-kpi__label">{{ L(kpi.label) }}</span>
-          <strong class="ardash-kpi__value">{{ kpi.value }}</strong>
-          <small class="ardash-kpi__note">{{ L(kpi.note, kpi.noteParams) }}</small>
+          <strong class="ardash-kpi__value" :title="kpi.value">{{ kpi.value || '—' }}</strong>
+          <small v-if="kpi.note" class="ardash-kpi__note">{{ L(kpi.note, kpi.noteParams) }}</small>
         </div>
       </article>
     </section>
@@ -153,10 +166,10 @@
         <div class="ardash-card__head">
           <div class="ardash-card__title">
             {{ L(text.outstandingByAgent) }}
-            <v-icon icon="mdi-information-outline" size="14" :title="L(text.filterHint)" />
+            <v-icon v-if="previewMode" icon="mdi-information-outline" size="14" :title="L(text.filterHint)" />
           </div>
 
-          <div class="ardash-legend">
+          <div v-if="previewMode" class="ardash-legend">
             <span v-for="item in agingLegend" :key="item.key" class="ardash-legend__item">
               <i :style="{ background: item.color }" />
               {{ L(item.label) }}
@@ -164,7 +177,7 @@
           </div>
         </div>
 
-        <div class="agent-chart">
+        <div v-if="previewMode" class="agent-chart">
           <div class="agent-chart__plot">
             <div aria-hidden="true" class="agent-chart__grid">
               <i /><i /><i /><i /><i />
@@ -195,7 +208,9 @@
           </div>
         </div>
 
-        <p class="ardash-card__note">
+        <div v-else class="ardash-card__empty">—</div>
+
+        <p v-if="previewMode" class="ardash-card__note">
           {{ L(text.topAgentsNote, { percent: topAgentsCoverage }) }}
         </p>
       </article>
@@ -204,10 +219,10 @@
         <div class="ardash-card__head">
           <div class="ardash-card__title">
             {{ L(text.agingBucketsByCurrency) }}
-            <v-icon icon="mdi-information-outline" size="14" :title="L(text.filterHint)" />
+            <v-icon v-if="previewMode" icon="mdi-information-outline" size="14" :title="L(text.filterHint)" />
           </div>
 
-          <div class="ardash-legend">
+          <div v-if="previewMode" class="ardash-legend">
             <span
               v-for="series in bucketSeries"
               :key="series.key"
@@ -219,7 +234,7 @@
           </div>
         </div>
 
-        <div class="bucket-chart">
+        <div v-if="previewMode" class="bucket-chart">
           <VueApexCharts
             :key="current"
             height="246"
@@ -228,6 +243,8 @@
             type="bar"
           />
         </div>
+
+        <div v-else class="ardash-card__empty">—</div>
       </article>
     </section>
 
@@ -245,15 +262,16 @@
             {{ L(text.drillToInvoice) }}
           </button>
 
-          <button type="button" @click="exportCsv">
-            <v-icon icon="mdi-download" size="14" />
+          <button :aria-busy="exporting" :disabled="exportDisabled" type="button" @click="exportTransactions">
+            <v-progress-circular v-if="exporting" indeterminate size="14" width="2" />
+            <v-icon v-else icon="mdi-download" size="14" />
             {{ L(text.export) }}
           </button>
         </div>
       </div>
 
       <!-- 已应用列筛选 chips（与 ebooking 一致） -->
-      <div v-if="appliedChips.length > 0" class="ardash-applied-bar">
+      <div v-if="REPORT_COLUMN_FILTERS_ENABLED && appliedChips.length > 0" class="ardash-applied-bar">
         <button class="ardash-applied-bar__clear" type="button" @click="clearAllColumnFilters">
           {{ L('tableFilter.clearAll') }}
         </button>
@@ -271,10 +289,63 @@
       </div>
 
       <div class="ardash-table-wrap">
-        <v-data-table
+        <v-data-table-server
+          v-if="!previewMode"
           v-model:page="currentPage"
-          class="table-filter ardash-vtable"
+          v-model:sort-by="sortBy"
+          class="table-filter edash-report-table ardash-vtable"
           density="compact"
+          fixed-header
+          :headers="tableHeaders"
+          hide-default-footer
+          item-value="key"
+          :items="rows"
+          :items-length="total"
+          :items-per-page="pageSize"
+          :loading="refreshing"
+          :no-data-text="loadError ? '' : L(text.noTransactions)"
+        >
+          <template v-if="REPORT_COLUMN_FILTERS_ENABLED" #header.code="{ column, getSortIcon }">
+            <div class="v-data-table-header__content">
+              {{ column.title }}
+              <v-menu v-model="codeMenuOpen" :close-on-content-click="false" @update:model-value="codeDraft = accountCode">
+                <template #activator="{ props }">
+                  <v-btn
+                    v-bind="props"
+                    :aria-label="column.title"
+                    :color="accountCode ? 'primary' : undefined"
+                    density="compact"
+                    icon="mdi-filter-variant"
+                    size="small"
+                    variant="text"
+                    @click.stop
+                  />
+                </template>
+
+                <form class="bg-surface pa-3" @submit.prevent="applyAccountCode(codeDraft)">
+                  <v-text-field v-model="codeDraft" clearable density="compact" hide-details :label="column.title" />
+
+                  <div class="d-flex justify-end mt-2">
+                    <v-btn type="button" variant="text" @click="applyAccountCode('')">
+                      {{ t('$vuetify.custom.dialog.btn.reset') }}
+                    </v-btn>
+
+                    <v-btn color="primary" type="submit">{{ t('$vuetify.custom.dialog.btn.confirm') }}</v-btn>
+                  </div>
+                </form>
+              </v-menu>
+
+              <v-icon class="v-data-table-header__sort-icon" :icon="getSortIcon(column)" size="16" />
+            </div>
+          </template>
+        </v-data-table-server>
+
+        <v-data-table
+          v-else
+          v-model:page="currentPage"
+          class="table-filter edash-report-table ardash-vtable"
+          density="compact"
+          fixed-header
           :headers="tableHeaders"
           hide-default-footer
           item-value="invoice"
@@ -283,7 +354,7 @@
         >
           <!-- 表头：复用 ebooking 的 FDataTableHeaders（hover 排序箭头 + 漏斗筛选） -->
           <template
-            v-for="col in transactionColumns"
+            v-for="col in REPORT_COLUMN_FILTERS_ENABLED ? transactionColumns : []"
             :key="`header-${col.field}`"
             #[`header.${col.field}`]="slotProps"
           >
@@ -303,8 +374,8 @@
         </v-data-table>
       </div>
 
-      <div class="ardash-pagination">
-        <span>{{ L(text.showingTransactions, { from: showingFrom, to: showingTo, total: displayRows.length }) }}</span>
+      <div v-if="!loadError" class="ardash-pagination">
+        <span>{{ L(text.showingTransactions, { from: showingFrom, to: showingTo, total }) }}</span>
 
         <div class="ardash-pagination__pages">
           <button :disabled="currentPage === 1" type="button" @click="currentPage--">
@@ -334,13 +405,18 @@
 </template>
 
 <script setup>
-  import { computed, onBeforeUnmount, ref } from 'vue'
+  import { computed, ref } from 'vue'
   import VueApexCharts from 'vue3-apexcharts'
   import { useRouter } from 'vue-router'
   import FDataTableHeaders from '@/components/FDataTableHeaders.vue'
   import FDatePicker from '@/components/FDatePicker.vue'
+  import { agingFields } from '@/composables/mapArReport'
+  import { downloadReport, useArAgingSummary } from '@/composables/useArAgingSummary'
+  import { useArStatistics } from '@/composables/useArStatistics'
   import { useEastrongLocale } from '@/composables/useEastrongLocale'
-  import { compareAmounts, useEastrongTable } from '@/composables/useEastrongTable'
+  import {
+    compareAmounts, REPORT_PAGE_SIZE as pageSize, REPORT_COLUMN_FILTERS_ENABLED, useEastrongTable,
+  } from '@/composables/useEastrongTable'
   import {
     EASTRONG_AGING_LEGEND,
     EASTRONG_AGING_METHOD_OPTIONS,
@@ -356,6 +432,7 @@
     EASTRONG_TRANSACTION_COLUMNS,
     EASTRONG_TRANSACTIONS,
   } from '@/constants/eastrongDashboardMock'
+  import { previewMode } from '@/mock/eastrongPreview'
 
   defineOptions({ name: 'Dashboard' })
 
@@ -367,11 +444,10 @@
     meta: { keepAlive: false, requiresAuth: true, isLayout: true },
   })
 
-  const { L, current } = useEastrongLocale()
+  const { L, current, t } = useEastrongLocale()
   const router = useRouter()
 
   const text = EASTRONG_DASHBOARD_TEXT
-  const kpis = EASTRONG_KPIS
   const currencyOptions = EASTRONG_CURRENCY_OPTIONS
   const branchOptions = EASTRONG_BRANCH_OPTIONS
   const agingMethodOptions = EASTRONG_AGING_METHOD_OPTIONS
@@ -381,19 +457,17 @@
   const topAgentsCoverage = EASTRONG_TOP_AGENTS_COVERAGE
   const transactionColumns = EASTRONG_TRANSACTION_COLUMNS
   const chartMax = 20
-  const pageSize = 8
 
   const defaultFilters = () => ({
-    period: EASTRONG_REPORT_PERIOD,
+    period: previewMode ? EASTRONG_REPORT_PERIOD : null,
     currency: currencyOptions.map(item => item.value),
     branch: 'all',
-    agingMethod: 'invoiceDate',
+    agingMethod: previewMode ? 'invoiceDate' : null,
     groupBy: 'agent',
   })
 
   const filters = ref(defaultFilters())
   const currencyMenuOpen = ref(false)
-  const refreshing = ref(false)
 
   /** 币种控件文案：首选项代码 + 剩余数量，单行紧凑显示以适配 120px 宽度 */
   const currencyDisplay = computed(() => {
@@ -409,7 +483,7 @@
   const groupByItems = computed(() => toItems(groupByOptions))
 
   const visibleTransactions = computed(() => {
-    if (filters.value.period !== EASTRONG_REPORT_PERIOD) return []
+    if (!previewMode || filters.value.period !== EASTRONG_REPORT_PERIOD) return []
     const branch = filters.value.branch
     const currencies = filters.value.currency
 
@@ -428,7 +502,7 @@
     transactionColumns.map(col => ({
       key: col.field,
       title: L(col.label),
-      sortable: true,
+      sortable: previewMode || Object.hasOwn(agingFields, col.field),
       sort: MONEY_FIELDS.has(col.field) || col.field === 'agingDays'
         ? compareAmounts
         : ['invoiceDate', 'dueDate'].includes(col.field) ? compareDates : undefined,
@@ -437,10 +511,37 @@
     })),
   )
 
+  const previewTable = useEastrongTable(visibleTransactions, tableHeaders, pageSize, () => L('tableFilter.blank'))
   const {
     appliedChips, clearAllFilters: clearAllColumnFilters, columnFilters, displayRows, getAvailableItems,
-    removeChip, setColumnFilter, currentPage, totalPages, showingFrom, showingTo, visiblePages,
-  } = useEastrongTable(visibleTransactions, tableHeaders, pageSize, () => L('tableFilter.blank'))
+    removeChip, setColumnFilter,
+  } = previewTable
+  const serverTable = previewMode ? null : useArAgingSummary(filters, currencyOptions.length, pageSize)
+  const statistics = previewMode ? null : useArStatistics()
+  const { loading: statisticsLoading } = statistics ?? {}
+  const kpis = computed(() => {
+    if (previewMode) return EASTRONG_KPIS
+    const amounts = statistics.amounts.value
+    return EASTRONG_KPIS.map(({ key, label, icon, color }) => ({
+      key,
+      label: key === 'localEquivalent' ? 'dashboard.kpi.localAmount' : label,
+      icon: key === 'totalDue' ? 'mdi-cash-multiple' : icon,
+      color,
+      value: amounts[key],
+      note: amounts[key] ? 'dashboard.kpiNotes.allImports' : null,
+    }))
+  })
+
+  const { currentPage, total, totalPages, showingFrom, showingTo, visiblePages } = serverTable ?? previewTable
+  const {
+    rows, sortBy, accountCode, loading: refreshing, loadError, exporting, exportDisabled,
+  } = serverTable ?? {}
+  const codeMenuOpen = ref(false)
+  const codeDraft = ref('')
+  const applyAccountCode = value => {
+    accountCode.value = value?.trim() || ''
+    codeMenuOpen.value = false
+  }
 
   const bucketSeries = computed(() =>
     EASTRONG_CURRENCY_BUCKETS.series.map(item => ({
@@ -519,25 +620,22 @@
 
   const clearFilters = () => {
     filters.value = defaultFilters()
+    if (serverTable) accountCode.value = ''
     clearAllColumnFilters()
     currencyMenuOpen.value = false
   }
 
-  let refreshTimer
-  onBeforeUnmount(() => clearTimeout(refreshTimer))
   const refreshData = () => {
-    if (refreshing.value) return
-    refreshing.value = true
-    currentPage.value = 1
-    refreshTimer = setTimeout(() => {
-      refreshing.value = false
-    }, 600)
+    statistics?.refresh()
+    if (serverTable) serverTable.refresh()
+    else currentPage.value = 1
   }
 
   const goShipments = () => router.push('/shipments')
   const goSettings = () => router.push('/settings')
 
-  const exportCsv = () => {
+  const exportTransactions = () => {
+    if (serverTable) return serverTable.downloadExcel()
     const header = transactionColumns.map(column => `"${L(column.label)}"`).join(',')
     const rows = displayRows.value.map(row =>
       transactionColumns
@@ -550,12 +648,7 @@
     const blob = new Blob([`\uFEFF${[header, ...rows].join('\n')}`], {
       type: 'text/csv;charset=utf-8',
     })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'ar-transactions.csv'
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadReport(blob, 'ar-transactions.csv')
   }
 </script>
 
@@ -634,12 +727,6 @@
     &:hover { border-color: #bfdbfe; color: #2563eb; }
 
     &--icon { width: 32px; padding: 0; justify-content: center; }
-  }
-
-  .is-spinning { animation: ardash-spin 0.6s linear; }
-
-  @keyframes ardash-spin {
-    to { transform: rotate(360deg); }
   }
 
   .ardash__filters {
@@ -796,6 +883,8 @@
       font-size: 16px;
       font-weight: 700;
       letter-spacing: -0.03em;
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
     }
 
@@ -846,6 +935,13 @@
       margin: 8px 0 0;
       color: #94a3b8;
       font-size: 12px;
+    }
+
+    &__empty {
+      display: grid;
+      place-items: center;
+      min-height: 120px;
+      color: #94a3b8;
     }
   }
 
@@ -981,7 +1077,8 @@
       font-weight: 600;
       cursor: pointer;
 
-      &:hover { border-color: #bfdbfe; color: #2563eb; }
+      &:hover:not(:disabled) { border-color: #bfdbfe; color: #2563eb; }
+      &:disabled { cursor: not-allowed; opacity: 0.5; }
     }
   }
 
@@ -1033,7 +1130,7 @@
 
   /* 使用 ebooking 原生的 .table-filter 表头样式；此处仅补充最小宽度与对齐细节 */
   .ardash-vtable {
-    min-width: 1080px;
+    :deep(table) { min-width: 1080px; }
 
     :deep(.v-data-table-header__content) {
       gap: 2px;

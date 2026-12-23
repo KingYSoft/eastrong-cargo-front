@@ -1,6 +1,10 @@
 import Decimal from 'decimal.js'
 import { computed, ref, toValue, watch } from 'vue'
 
+export const REPORT_PAGE_SIZE = 200
+// 仅控制报表列头的筛选菜单，不影响顶部查询或列排序。
+export const REPORT_COLUMN_FILTERS_ENABLED = false
+
 export function compareAmounts(a, b) {
   const parse = value => {
     const text = String(value ?? '').trim().replaceAll(',', '')
@@ -32,7 +36,6 @@ export function columnLabel(column, value, blankLabel) {
 
 // 筛选保留原始值，翻译只用于展示。排序和切页由 v-data-table 在筛选后执行。
 export function useEastrongTable(items, headers, pageSize, blankLabel) {
-  const currentPage = ref(1)
   const columnFilters = ref({})
   const activeFilters = computed(() => headers.value
     .filter(column => columnFilters.value[column.key]?.length)
@@ -67,10 +70,20 @@ export function useEastrongTable(items, headers, pageSize, blankLabel) {
     columnFilters.value = {}
   }
 
-  watch(displayRows, () => {
-    currentPage.value = 1
-  })
   const total = computed(() => displayRows.value.length)
+  const pagination = useEastrongPagination(total, pageSize)
+  watch(displayRows, () => {
+    pagination.currentPage.value = 1
+  })
+
+  return {
+    appliedChips, clearAllFilters, columnFilters, displayRows, getAvailableItems,
+    removeChip, setColumnFilter, ...pagination,
+  }
+}
+
+export function useEastrongPagination(total, pageSize) {
+  const currentPage = ref(1)
   const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
   const showingFrom = computed(() => total.value ? (currentPage.value - 1) * pageSize + 1 : 0)
   const showingTo = computed(() => Math.min(currentPage.value * pageSize, total.value))
@@ -89,8 +102,5 @@ export function useEastrongTable(items, headers, pageSize, blankLabel) {
     return [1, '...', page - 1, page, page + 1, '...', last]
   })
 
-  return {
-    appliedChips, clearAllFilters, columnFilters, displayRows, getAvailableItems,
-    removeChip, setColumnFilter, currentPage, totalPages, showingFrom, showingTo, visiblePages,
-  }
+  return { total, currentPage, totalPages, showingFrom, showingTo, visiblePages }
 }

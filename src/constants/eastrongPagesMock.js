@@ -192,13 +192,21 @@ export const UPLOAD_RULES = [
   'upload.rules.3',
 ]
 
-/** 上传历史（按周） */
-export const UPLOAD_HISTORY = [
-  { week: '2026 W51', date: '2026-12-18', main: 'upload.success', statement: 'upload.success', outstanding: 'upload.success', net: 'upload.success', rows: '28,251', operator: 'Eric' },
-  { week: '2026 W50', date: '2026-12-11', main: 'upload.success', statement: 'upload.success', outstanding: 'upload.success', net: 'upload.success', rows: '28,104', operator: 'Eric' },
-  { week: '2026 W49', date: '2026-12-04', main: 'upload.success', statement: 'upload.success', outstanding: 'upload.success', net: 'upload.success', rows: '27,986', operator: 'Eric' },
-  { week: '2026 W48', date: '2026-11-27', main: 'upload.success', statement: 'upload.success', outstanding: 'upload.success', net: 'upload.success', rows: '27,842', operator: 'Eric' },
-]
+/** 仅供开发预览使用，字段与 ArImportLogDto 一致。 */
+export const UPLOAD_HISTORY = [28_251, 28_104, 27_986, 27_842].map((rows, index) => ({
+  pk: `preview-${index}`,
+  import_batch_no: `DEMO-${51 - index}`,
+  import_year: 2026,
+  import_week: 51 - index,
+  upload_date: ['2026-12-18', '2026-12-11', '2026-12-04', '2026-11-27'][index],
+  main_details_rows: 1,
+  statement_rows: 38,
+  outstanding_ar_rows: 12_153,
+  net_ar_ap_rows: rows - 12_192,
+  detail_rows: rows,
+  operator_name: 'Eric',
+  import_status: 'Success',
+}))
 
 /* ============================ Settings ============================ */
 
