@@ -38,11 +38,15 @@ export default {
       period: '期间',
       currency: '币种',
       branch: '分支',
+      localCurrency: '本币',
       agingMethod: '账龄口径',
       groupBy: '分组维度',
       allBranches: '全部分支',
     },
-    currency: { cny: '人民币', usd: '美元', eur: '欧元', hkd: '港币' },
+    currency: {
+      aud: '澳元', cny: '人民币', eur: '欧元', gbp: '英镑', hkd: '港币', jpy: '日元', krw: '韩元',
+      myr: '马来西亚林吉特', nzd: '新西兰元', rub: '卢布', sgd: '新加坡元', thb: '泰铢', twd: '新台币', usd: '美元',
+    },
     groupBy: { agent: '代理', account: '往来单位', branch: '分支' },
     kpi: {
       totalDue: '应收总额',
@@ -62,6 +66,7 @@ export default {
     kpiNotes: {
       allImports: '全部导入',
       exchange: '[[period]] · 上升 [[change]]',
+      exchangeDown: '[[period]] · 下降 [[change]]',
       ofTotal: '占应收总额 [[percent]]',
       exchangeRate: '按 [[period]] 汇率折算',
     },
@@ -69,6 +74,7 @@ export default {
     topAgentsNote: '前 12 家代理占总逾期应收的 [[percent]]。',
     agingBucketsByCurrency: '各币种账龄分桶',
     outstandingCnyEquivalent: '未结应收（折合人民币）',
+    outstandingLocal: '未结应收（[[currency]]）',
     series: { cnyLocal: '人民币（本币）', usdEquivalent: '美元（折合）' },
     detailedArTransactions: '应收交易明细（预览）',
     showingTransactions: '显示第 [[from]]-[[to]] 条，共 [[total]] 条交易',
@@ -151,6 +157,7 @@ export default {
     pageRows: '本页 [[count]] 行',
     showingMatches: '第 [[from]]-[[to]] 条，共 [[total]] 条匹配记录',
     loadFailed: '运单数据加载失败，请重试。',
+    statisticsFailed: '运单统计加载失败，请重试。',
     columns: {
       etd: '预计离港日',
       invoiceDate: '发票日',

@@ -72,12 +72,15 @@
         <v-menu v-model="currencyMenuOpen" :close-on-content-click="false" location="bottom start">
           <template #activator="{ props }">
             <button class="ardash-filter__control ardash-filter__control--button" type="button" v-bind="props">
-              <span class="ardash-currency-values">{{ currencyDisplay }}</span>
+              <span
+                class="ardash-currency-values"
+                :class="{ 'ardash-currency-values--empty': currencyDraft.length === 0 }"
+              >{{ currencyDisplay }}</span>
               <v-icon class="ardash-filter__chevron" icon="mdi-chevron-down" size="14" />
             </button>
           </template>
 
-          <v-card min-width="150">
+          <v-card max-height="320" min-width="150">
             <v-list density="compact">
               <v-list-item
                 v-for="option in currencyOptions"
@@ -86,7 +89,7 @@
               >
                 <template #prepend>
                   <v-icon
-                    :icon="filters.currency.includes(option.value) ? 'mdi-checkbox-marked' : 'mdi-checkbox-blank-outline'"
+                    :icon="currencyDraft.includes(option.value) ? 'mdi-checkbox-marked' : 'mdi-checkbox-blank-outline'"
                     size="18"
                   />
                 </template>
@@ -98,14 +101,13 @@
         </v-menu>
       </div>
 
-      <label class="ardash-filter">
+      <label v-if="BRANCH_FILTER_ENABLED" class="ardash-filter">
         <span class="ardash-filter__label">{{ L(text.branch) }}</span>
 
         <v-select
           v-model="filters.branch"
           class="ardash-filter__select"
           density="compact"
-          :disabled="!previewMode"
           hide-details
           :items="branchItems"
           variant="outlined"
@@ -134,7 +136,6 @@
           v-model="filters.groupBy"
           class="ardash-filter__select"
           density="compact"
-          :disabled="!previewMode"
           hide-details
           :items="groupByItems"
           variant="outlined"
@@ -161,7 +162,7 @@
     </section>
 
     <!-- 图表区 -->
-    <section class="ardash__charts">
+    <section :aria-busy="statisticsLoading" class="ardash__charts">
       <article class="ardash-card ardash-card--agents">
         <div class="ardash-card__head">
           <div class="ardash-card__title">
@@ -169,7 +170,7 @@
             <v-icon v-if="previewMode" icon="mdi-information-outline" size="14" :title="L(text.filterHint)" />
           </div>
 
-          <div v-if="previewMode" class="ardash-legend">
+          <div v-if="previewMode || agentChart.rows.length > 0" class="ardash-legend">
             <span v-for="item in agingLegend" :key="item.key" class="ardash-legend__item">
               <i :style="{ background: item.color }" />
               {{ L(item.label) }}
@@ -178,18 +179,24 @@
         </div>
 
         <div v-if="previewMode" class="agent-chart">
-          <div class="agent-chart__plot">
+          <div class="agent-chart__plot" @mouseleave="agentTip = null">
             <div aria-hidden="true" class="agent-chart__grid">
               <i /><i /><i /><i /><i />
             </div>
 
-            <div v-for="agent in topAgents" :key="agent.code" class="agent-chart__row">
+            <div
+              v-for="agent in EASTRONG_TOP_AGENTS"
+              :key="agent.code"
+              class="agent-chart__row"
+              @mouseenter="openAgentTip(agent, $event)"
+              @mousemove="moveAgentTip($event)"
+            >
               <div class="agent-chart__name">
                 <strong>{{ agent.code }}</strong>
                 <span>{{ agent.name }}</span>
               </div>
 
-              <div class="agent-chart__track">
+              <div class="agent-chart__track agent-chart__track--stack">
                 <span
                   v-for="(segment, index) in agent.segments"
                   :key="`${agent.code}-${agingLegend[index].key}`"
@@ -197,7 +204,6 @@
                     width: `${(segment / chartMax) * 100}%`,
                     background: agingLegend[index].color,
                   }"
-                  :title="`${L(agingLegend[index].label)} ${segment.toFixed(1)}M`"
                 />
               </div>
             </div>
@@ -205,13 +211,82 @@
             <div class="agent-chart__x">
               <span>0</span><span>5M</span><span>10M</span><span>15M</span><span>20M</span>
             </div>
+
+            <div
+              v-if="agentTip"
+              class="agent-chart__tooltip"
+              :style="{ left: `${agentTip.x}px`, top: `${agentTip.y}px` }"
+            >
+              <strong>{{ agentTip.code }}</strong>
+              <span v-if="agentTip.name">{{ agentTip.name }}</span>
+
+              <div v-for="line in agentTip.lines" :key="line.label" class="agent-chart__tooltip-line">
+                <i :style="{ background: line.color }" />
+                {{ line.label }} {{ line.value }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div v-else-if="statisticsLoading" class="ardash-card__loading">
+          <v-progress-circular color="primary" indeterminate size="28" width="3" />
+        </div>
+
+        <div v-else-if="agentChart.rows.length > 0" class="agent-chart">
+          <div class="agent-chart__plot" @mouseleave="agentTip = null">
+            <div aria-hidden="true" class="agent-chart__grid">
+              <i /><i /><i /><i /><i />
+            </div>
+
+            <div
+              v-for="agent in agentChart.rows"
+              :key="agent.code"
+              class="agent-chart__row"
+              @mouseenter="openAgentTip(agent, $event)"
+              @mousemove="moveAgentTip($event)"
+            >
+              <div class="agent-chart__name">
+                <strong>{{ agent.code }}</strong>
+                <span>{{ agent.name }}</span>
+              </div>
+
+              <div class="agent-chart__track">
+                <span
+                  v-for="segment in agent.segments"
+                  :key="`${agent.code}-${agingLegend[segment.index].key}`"
+                  :style="{
+                    left: `${segment.left}%`,
+                    width: `${segment.width}%`,
+                    background: agingLegend[segment.index].color,
+                  }"
+                />
+              </div>
+            </div>
+
+            <div class="agent-chart__x">
+              <span v-for="(tick, index) in agentChart.ticks" :key="`${tick}-${index}`">{{ agentAmount(tick) }}</span>
+            </div>
+
+            <div
+              v-if="agentTip"
+              class="agent-chart__tooltip"
+              :style="{ left: `${agentTip.x}px`, top: `${agentTip.y}px` }"
+            >
+              <strong>{{ agentTip.code }}</strong>
+              <span v-if="agentTip.name">{{ agentTip.name }}</span>
+
+              <div v-for="line in agentTip.lines" :key="line.label" class="agent-chart__tooltip-line">
+                <i :style="{ background: line.color }" />
+                {{ line.label }} {{ line.value }}
+              </div>
+            </div>
           </div>
         </div>
 
         <div v-else class="ardash-card__empty">—</div>
 
-        <p v-if="previewMode" class="ardash-card__note">
-          {{ L(text.topAgentsNote, { percent: topAgentsCoverage }) }}
+        <p v-if="agentNote" class="ardash-card__note">
+          {{ agentNote }}
         </p>
       </article>
 
@@ -222,7 +297,7 @@
             <v-icon v-if="previewMode" icon="mdi-information-outline" size="14" :title="L(text.filterHint)" />
           </div>
 
-          <div v-if="previewMode" class="ardash-legend">
+          <div v-if="bucketSeries.length > 0" class="ardash-legend">
             <span
               v-for="series in bucketSeries"
               :key="series.key"
@@ -234,10 +309,14 @@
           </div>
         </div>
 
-        <div v-if="previewMode" class="bucket-chart">
+        <div v-if="!previewMode && statisticsLoading" class="ardash-card__loading">
+          <v-progress-circular color="primary" indeterminate size="28" width="3" />
+        </div>
+
+        <div v-else-if="bucketSeries.length > 0" class="bucket-chart">
           <VueApexCharts
             :key="current"
-            height="246"
+            height="100%"
             :options="bucketOptions"
             :series="bucketSeries"
             type="bar"
@@ -405,12 +484,13 @@
 </template>
 
 <script setup>
-  import { computed, ref } from 'vue'
+  import { computed, onBeforeUnmount, ref, watch } from 'vue'
   import VueApexCharts from 'vue3-apexcharts'
   import { useRouter } from 'vue-router'
   import FDataTableHeaders from '@/components/FDataTableHeaders.vue'
   import FDatePicker from '@/components/FDatePicker.vue'
-  import { agingFields } from '@/composables/mapArReport'
+  import { mapArAgentChart } from '@/composables/mapArAgentChart'
+  import { agingFields, formatAmount, formatChartAmount } from '@/composables/mapArReport'
   import { downloadReport, useArAgingSummary } from '@/composables/useArAgingSummary'
   import { useArStatistics } from '@/composables/useArStatistics'
   import { useEastrongLocale } from '@/composables/useEastrongLocale'
@@ -444,23 +524,22 @@
     meta: { keepAlive: false, requiresAuth: true, isLayout: true },
   })
 
-  const { L, current, t } = useEastrongLocale()
+  const { L, current } = useEastrongLocale()
   const router = useRouter()
 
   const text = EASTRONG_DASHBOARD_TEXT
   const currencyOptions = EASTRONG_CURRENCY_OPTIONS
+  const BRANCH_FILTER_ENABLED = false
   const branchOptions = EASTRONG_BRANCH_OPTIONS
   const agingMethodOptions = EASTRONG_AGING_METHOD_OPTIONS
   const groupByOptions = EASTRONG_GROUP_BY_OPTIONS
   const agingLegend = EASTRONG_AGING_LEGEND
-  const topAgents = EASTRONG_TOP_AGENTS
-  const topAgentsCoverage = EASTRONG_TOP_AGENTS_COVERAGE
   const transactionColumns = EASTRONG_TRANSACTION_COLUMNS
   const chartMax = 20
 
   const defaultFilters = () => ({
     period: previewMode ? EASTRONG_REPORT_PERIOD : null,
-    currency: currencyOptions.map(item => item.value),
+    currency: [],
     branch: 'all',
     agingMethod: previewMode ? 'invoiceDate' : null,
     groupBy: 'agent',
@@ -468,11 +547,15 @@
 
   const filters = ref(defaultFilters())
   const currencyMenuOpen = ref(false)
+  const currencyDraft = ref([...filters.value.currency])
+  const currencyQueryDelay = 1000
+  let currencyQueryTimer = null
 
-  /** 币种控件文案：首选项代码 + 剩余数量，单行紧凑显示以适配 120px 宽度 */
+  /** 未选币种视为全部；已选时显示首选项代码 + 剩余数量 */
   const currencyDisplay = computed(() => {
-    const selected = filters.value.currency
-    if (selected.length <= 1) return selected.join(', ')
+    const selected = currencyDraft.value
+    if (selected.length === 0) return L('common.all')
+    if (selected.length === 1) return selected[0]
     return `${selected[0]}+${selected.length - 1}`
   })
 
@@ -488,7 +571,7 @@
     const currencies = filters.value.currency
 
     return EASTRONG_TRANSACTIONS.filter(row => {
-      const currencyMatch = currencies.includes(row.currency)
+      const currencyMatch = currencies.length === 0 || currencies.includes(row.currency)
       const branchMatch = branch === 'all' || row.branch === branch
       return currencyMatch && branchMatch
     })
@@ -517,24 +600,81 @@
     removeChip, setColumnFilter,
   } = previewTable
   const serverTable = previewMode ? null : useArAgingSummary(filters, currencyOptions.length, pageSize)
-  const statistics = previewMode ? null : useArStatistics()
+  const accountCode = serverTable?.accountCode ?? ref('')
+  const statistics = previewMode ? null : useArStatistics(filters, currencyOptions.length)
   const { loading: statisticsLoading } = statistics ?? {}
+  const dashboard = computed(() => statistics?.dashboard.value ?? null)
   const kpis = computed(() => {
     if (previewMode) return EASTRONG_KPIS
-    const amounts = statistics.amounts.value
-    return EASTRONG_KPIS.map(({ key, label, icon, color }) => ({
-      key,
-      label: key === 'localEquivalent' ? 'dashboard.kpi.localAmount' : label,
-      icon: key === 'totalDue' ? 'mdi-cash-multiple' : icon,
-      color,
-      value: amounts[key],
-      note: amounts[key] ? 'dashboard.kpiNotes.allImports' : null,
+    const amounts = dashboard.value.amounts
+    const percents = dashboard.value.percents
+    return EASTRONG_KPIS.map(({ key, label, icon, color }) => {
+      const momNote = key === 'totalDue' && dashboard.value.momChangePct && dashboard.value.exchangeRateDate
+      const rateNote = key === 'localEquivalent' && dashboard.value.exchangeRateDate
+      return {
+        key,
+        label,
+        icon: key === 'totalDue' ? 'mdi-cash-multiple' : icon,
+        color,
+        value: amounts[key],
+        note: percents[key]
+          ? 'dashboard.kpiNotes.ofTotal'
+          : momNote
+            ? dashboard.value.momDirection === 'down' ? 'dashboard.kpiNotes.exchangeDown' : 'dashboard.kpiNotes.exchange'
+            : rateNote ? 'dashboard.kpiNotes.exchangeRate' : null,
+        noteParams: percents[key]
+          ? { percent: percents[key] }
+          : momNote
+            ? { period: dashboard.value.exchangeRateDate, change: dashboard.value.momChangePct }
+            : rateNote ? { period: dashboard.value.exchangeRateDate } : undefined,
+      }
+    })
+  })
+
+  const agentChart = computed(() => mapArAgentChart((dashboard.value?.agents ?? []).map(agent => ({
+    code: agent.key,
+    name: agent.name,
+    segments: agent.segments,
+  }))))
+  const agentAmount = value => previewMode ? `${value.toFixed(1)}M` : formatChartAmount(value)
+  const agentTip = ref(null)
+  const agentTipLines = agent => previewMode
+    ? agingLegend.map((item, index) => ({
+      label: L(item.label),
+      value: `${agent.segments[index].toFixed(1)}M`,
+      color: item.color,
     }))
+    : agent.segments.map(segment => ({
+      label: L(agingLegend[segment.index].label),
+      value: formatAmount(segment.value),
+      color: agingLegend[segment.index].color,
+    }))
+  const placeAgentTip = event => {
+    const plot = event.currentTarget.closest('.agent-chart__plot')
+    const rect = plot.getBoundingClientRect()
+    return {
+      x: Math.min(Math.max(event.clientX - rect.left + 12, 8), Math.max(rect.width - 188, 8)),
+      y: Math.min(Math.max(event.clientY - rect.top + 12, 8), Math.max(rect.height - 96, 8)),
+    }
+  }
+  const openAgentTip = (agent, event) => {
+    agentTip.value = { code: agent.code, name: agent.name, lines: agentTipLines(agent), ...placeAgentTip(event) }
+  }
+  const moveAgentTip = event => {
+    if (agentTip.value) {
+      Object.assign(agentTip.value, placeAgentTip(event))
+    }
+  }
+  const agentNote = computed(() => {
+    if (previewMode) return L(text.topAgentsNote, { percent: EASTRONG_TOP_AGENTS_COVERAGE })
+    return dashboard.value.topOverduePercent
+      ? L(text.topAgentsNote, { percent: dashboard.value.topOverduePercent })
+      : ''
   })
 
   const { currentPage, total, totalPages, showingFrom, showingTo, visiblePages } = serverTable ?? previewTable
   const {
-    rows, sortBy, accountCode, loading: refreshing, loadError, exporting, exportDisabled,
+    rows, sortBy, loading: refreshing, loadError, exporting, exportDisabled,
   } = serverTable ?? {}
   const codeMenuOpen = ref(false)
   const codeDraft = ref('')
@@ -543,14 +683,26 @@
     codeMenuOpen.value = false
   }
 
-  const bucketSeries = computed(() =>
-    EASTRONG_CURRENCY_BUCKETS.series.map(item => ({
+  const bucketSeries = computed(() => {
+    if (previewMode) {
+      return EASTRONG_CURRENCY_BUCKETS.series.map(item => ({
+        key: item.key,
+        name: L(item.name),
+        color: item.color,
+        data: item.data,
+      }))
+    }
+    const buckets = dashboard.value.agingByCurrency
+    if (!buckets) {
+      return []
+    }
+    return EASTRONG_CURRENCY_BUCKETS.series.map(item => ({
       key: item.key,
       name: L(item.name),
       color: item.color,
-      data: item.data,
-    })),
-  )
+      data: buckets[item.key],
+    }))
+  })
 
   const bucketOptions = computed(() => ({
     chart: {
@@ -569,7 +721,7 @@
       },
     },
     dataLabels: {
-      enabled: true,
+      enabled: previewMode,
       formatter: value => `${Number(value).toFixed(1)}M`,
       style: { fontSize: '11px', fontWeight: 600, colors: ['#ffffff'] },
       background: { enabled: false },
@@ -584,48 +736,99 @@
       },
     },
     yaxis: {
-      min: 0,
-      max: 60,
+      min: previewMode ? 0 : undefined,
+      max: previewMode ? 60 : undefined,
       tickAmount: 6,
       title: {
         text: L(text.outstandingCnyEquivalent),
         style: { fontSize: '10px', color: '#94a3b8', fontWeight: 400 },
       },
       labels: {
-        formatter: value => `${value.toFixed(0)}M`,
+        formatter: value => previewMode ? `${value.toFixed(0)}M` : formatChartAmount(value),
         style: { fontSize: '10px', colors: '#94a3b8' },
       },
     },
-    grid: { borderColor: '#eef2f7', strokeDashArray: 0, padding: { left: 8, right: 10 } },
+    grid: {
+      borderColor: '#cbd5e1',
+      strokeDashArray: 0,
+      xaxis: { lines: { show: false } },
+      yaxis: { lines: { show: true } },
+      padding: { top: 0, right: 10, bottom: 0, left: 8 },
+    },
     legend: { show: false },
     tooltip: {
+      enabled: true,
       shared: true,
       intersect: false,
-      y: { formatter: value => `${Number(value).toFixed(1)}M` },
+      followCursor: true,
+      y: { formatter: value => previewMode ? `${Number(value).toFixed(1)}M` : formatAmount(value) },
     },
   }))
 
+  const sameCurrencies = (left, right) =>
+    left.length === right.length && left.every(value => right.includes(value))
+
+  const applyCurrencyFilter = () => {
+    currencyQueryTimer = null
+    if (sameCurrencies(currencyDraft.value, filters.value.currency)) {
+      return
+    }
+    filters.value.currency = [...currencyDraft.value]
+  }
+
+  const scheduleCurrencyFilter = () => {
+    if (currencyQueryTimer) {
+      clearTimeout(currencyQueryTimer)
+    }
+    currencyQueryTimer = setTimeout(applyCurrencyFilter, currencyQueryDelay)
+  }
+
+  const flushCurrencyFilter = () => {
+    if (!currencyQueryTimer) {
+      return
+    }
+    clearTimeout(currencyQueryTimer)
+    applyCurrencyFilter()
+  }
+
   const toggleCurrency = value => {
-    const values = [...filters.value.currency]
+    const values = [...currencyDraft.value]
     const index = values.indexOf(value)
     if (index >= 0) {
-      // 至少保留一个币种，避免空结果导致页面无可分析数据
-      if (values.length === 1) return
       values.splice(index, 1)
     } else {
       values.push(value)
     }
-    filters.value.currency = values
+    currencyDraft.value = values
+    scheduleCurrencyFilter()
   }
 
+  watch(currencyMenuOpen, open => {
+    if (!open) {
+      flushCurrencyFilter()
+    }
+  })
+
+  onBeforeUnmount(() => {
+    if (currencyQueryTimer) {
+      clearTimeout(currencyQueryTimer)
+    }
+  })
+
   const clearFilters = () => {
+    if (currencyQueryTimer) {
+      clearTimeout(currencyQueryTimer)
+      currencyQueryTimer = null
+    }
     filters.value = defaultFilters()
+    currencyDraft.value = [...filters.value.currency]
     if (serverTable) accountCode.value = ''
     clearAllColumnFilters()
     currencyMenuOpen.value = false
   }
 
   const refreshData = () => {
+    flushCurrencyFilter()
     statistics?.refresh()
     if (serverTable) serverTable.refresh()
     else currentPage.value = 1
@@ -785,6 +988,8 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+
+        &--empty { color: #94a3b8; }
       }
     }
 
@@ -900,6 +1105,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     gap: 14px;
+    align-items: stretch;
 
     @media (max-width: 1280px) { grid-template-columns: minmax(0, 1fr); }
   }
@@ -911,6 +1117,13 @@
     border-radius: 9px;
     background: #fff;
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.02);
+
+    &--agents,
+    &--buckets {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
 
     &__head {
       display: flex;
@@ -937,12 +1150,14 @@
       font-size: 12px;
     }
 
-    &__empty {
+    &__empty,
+    &__loading {
       display: grid;
       place-items: center;
-      min-height: 120px;
-      color: #94a3b8;
+      min-height: 246px;
     }
+
+    &__empty { color: #94a3b8; }
   }
 
   .ardash-legend {
@@ -970,6 +1185,7 @@
     --agent-label-width: 268px;
     --agent-code-width: 78px;
 
+    flex: 1;
     margin-top: 12px;
 
     &__plot {
@@ -989,7 +1205,7 @@
         position: absolute;
         top: 0;
         bottom: 0;
-        border-left: 1px dashed #edf1f6;
+        border-left: 1px solid #cbd5e1;
       }
 
       i:nth-child(1) { left: 0; }
@@ -1005,6 +1221,7 @@
       display: grid;
       grid-template-columns: var(--agent-label-width) minmax(0, 1fr);
       align-items: center;
+      cursor: default;
     }
 
     &__name {
@@ -1036,11 +1253,16 @@
       position: relative;
       z-index: 1;
       height: 12px;
-      display: flex;
       overflow: hidden;
       border-radius: 2px;
 
-      span { height: 100%; flex-shrink: 0; }
+      span { position: absolute; top: 0; height: 100%; }
+
+      &--stack {
+        display: flex;
+
+        span { position: static; flex-shrink: 0; }
+      }
     }
 
     &__x {
@@ -1050,12 +1272,54 @@
       color: #94a3b8;
       font-size: 12px;
     }
+
+    &__tooltip {
+      position: absolute;
+      z-index: 3;
+      min-width: 176px;
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      background: #fff;
+      box-shadow: 0 8px 20px rgb(15 23 42 / 0.12);
+      color: #334155;
+      font-size: 12px;
+      pointer-events: none;
+
+      strong,
+      span { display: block; }
+
+      span { margin-top: 2px; color: #64748b; }
+    }
+
+    &__tooltip-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+
+      i {
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+      }
+    }
   }
 
   .bucket-chart {
-    margin-top: 8px;
+    flex: 1;
+    margin-top: 12px;
     min-width: 0;
-    overflow: hidden;
+    min-height: 278px;
+    overflow: visible;
+
+    :deep(.apexcharts-tooltip) { z-index: 4; }
+    :deep(.apexcharts-gridline) { stroke: #cbd5e1; }
+    :deep(.vue-apexcharts),
+    :deep(.apexcharts-canvas) {
+      width: 100%;
+      height: 100%;
+    }
   }
 
   .ardash-detail-actions {

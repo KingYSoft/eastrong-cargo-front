@@ -1,5 +1,7 @@
 import { formatAmount } from '@/composables/mapArReport'
 
+const countFormat = new Intl.NumberFormat('en-US')
+
 export function mapNetArApParams({ keyword, ledger, currency }) {
   const params = {}
   if (keyword) {
@@ -11,6 +13,21 @@ export function mapNetArApParams({ keyword, ledger, currency }) {
     params.nam_currency = currency
   }
   return params
+}
+
+const emptyStatistics = () => ({ count: '—', ar: '—', ap: '—', net: '—' })
+
+// 运单统计卡只使用独立统计接口，不从列表总数或当页金额汇总。
+export function mapNetArApStatistics(data) {
+  if (!data) {
+    return emptyStatistics()
+  }
+  return {
+    count: Number.isInteger(data.shipments_count) ? countFormat.format(data.shipments_count) : '—',
+    ar: Number.isFinite(data.total_ar) ? formatAmount(data.total_ar) : '—',
+    ap: Number.isFinite(data.total_ap) ? formatAmount(data.total_ap) : '—',
+    net: Number.isFinite(data.net) ? formatAmount(data.net) : '—',
+  }
 }
 
 // 一条匹配记录可包含两个账别。内部主键只用于标识，不是交易单号。

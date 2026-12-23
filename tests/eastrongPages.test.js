@@ -7,7 +7,8 @@ import service from '@/api/index'
 import FDataTableHeaders from '@/components/FDataTableHeaders.vue'
 import FDatePicker from '@/components/FDatePicker.vue'
 import FWeekPicker from '@/components/FWeekPicker.vue'
-import { mapArAgingParams } from '@/composables/mapArReport'
+import { mapArAgentChart } from '@/composables/mapArAgentChart'
+import { mapArAgingParams, mapArStatisticsParams } from '@/composables/mapArReport'
 import messages from '@/i18n/en'
 import { previewNavigation } from '@/mock/eastrongPreview'
 import Dashboard from '@/pages/index.vue'
@@ -25,7 +26,9 @@ vi.mock('@/mock/eastrongPreview', async importOriginal => ({
     return preview.enabled
   },
 }))
-vi.mock('vue3-apexcharts', () => ({ default: { template: '<div />' } }))
+vi.mock('vue3-apexcharts', () => ({
+  default: { name: 'ApexChart', props: ['series', 'options'], template: '<div />' },
+}))
 vi.mock('@/components/FDatePicker.vue', () => ({ default: { template: '<input>' } }))
 
 enableAutoUnmount(afterEach)
@@ -33,7 +36,15 @@ beforeEach(() => {
   vi.stubGlobal('definePage', vi.fn())
   preview.enabled = false
   openMessage.mockClear()
-  service.mockReset().mockResolvedValue({ success: true, data: { items: [], totalCount: 0 } })
+  service.mockReset().mockImplementation(config => {
+    if (config.url === '/ar-report/net-ar-ap-matching/statistics') {
+      return Promise.resolve({
+        success: true,
+        data: { shipments_count: 0, total_ar: 0, total_ap: 0, net: 0 },
+      })
+    }
+    return Promise.resolve({ success: true, data: { items: [], totalCount: 0 } })
+  })
 })
 afterEach(() => {
   vi.restoreAllMocks()
@@ -60,8 +71,27 @@ function expectErrorToast(wrapper, content) {
   expect(wrapper.find('.v-alert').exists()).toBe(false)
 }
 
+function mockShipments({ list, statistics } = {}) {
+  const matching = vi.fn().mockImplementation(list ?? (() => Promise.resolve({
+    success: true, data: { items: [], totalCount: 0 },
+  })))
+  const stats = vi.fn().mockImplementation(statistics ?? (() => Promise.resolve({
+    success: true, data: { shipments_count: 0, total_ar: 0, total_ap: 0, net: 0 },
+  })))
+  service.mockImplementation(config => {
+    if (config.url === '/ar-report/net-ar-ap-matching/statistics') {
+      return stats(config)
+    }
+    if (config.url === '/ar-report/net-ar-ap-matching') {
+      return matching(config)
+    }
+    throw new Error(`Unexpected shipments request: ${config.url}`)
+  })
+  return { matching, stats }
+}
+
 function mockDashboard() {
-  const statistics = vi.fn().mockResolvedValue({ success: true, data: { amount_summary: {} } })
+  const statistics = vi.fn().mockResolvedValue({ success: true, data: { summary: {} } })
   const aging = vi.fn().mockResolvedValue({ success: true, data: { items: [], totalCount: 0 } })
   service.mockImplementation(config => {
     if (config.url === '/ar-report/statistics') {
@@ -76,16 +106,36 @@ function mockDashboard() {
 }
 
 describe('Eastrong 页面', () => {
-  it('首页只展示已匹配的统计金额，不混入演示图表、汇率或百分比，明细筛选不改变全量统计', async () => {
+  it('首页看板展示统计金额、代理名称和币种账龄图', async () => {
     const { statistics } = mockDashboard()
     statistics.mockResolvedValue({
       success: true,
       data: {
-        amount_summary: {
-          total_ar_invoice_amount: 12_345.6, total_ar_local_equivalent: 0,
-          total_ar_overdue_inv: 12, total_soa_balance: 900, total_net_amount: 375,
+        meta: {
+          period: '202610', baseCurrency: 'CNY', exchangeRateDate: '202610',
+          momChangePct: 8.7, momDirection: 'up',
         },
-        weekly_statistics: [{ import_year: 2026, import_week: 51, detail_rows: 8 }],
+        summary: {
+          totalDue: 12_345.6, localCnyEquivalent: 12_300,
+          buckets: [
+            { key: 'current', amount: 1000, ratioPct: 8.1 },
+            { key: 'period1', amount: 2000, ratioPct: 16.2 },
+            { key: 'period2', amount: 0, ratioPct: 0 },
+            { key: 'period3', amount: 9345.6, ratioPct: 75.7 },
+          ],
+        },
+        agentRanking: {
+          coveragePctOfOverdueAR: 62.5,
+          items: [{
+            code: 'ABC', name: 'Alpha Logistics', current: 400, period1: -50, period2: 0, period3: 150,
+          }],
+        },
+        agingByCurrency: [
+          { key: 'current', cnyLocal: 600, usdEquivalent: 80 },
+          { key: 'period1', cnyLocal: 400, usdEquivalent: 50 },
+          { key: 'period2', cnyLocal: null, usdEquivalent: 20 },
+          { key: 'period3', cnyLocal: 200, usdEquivalent: 10 },
+        ],
       },
     })
     const wrapper = mountPage(Dashboard)
@@ -94,16 +144,126 @@ describe('Eastrong 页面', () => {
       url: '/ar-report/statistics', method: 'get', params: {},
     }))
     expect(wrapper.findAll('.ardash-kpi__value').map(card => card.text())).toEqual([
-      '12,345.60', '—', '—', '—', '—', '0.00',
+      'CNY 12,345.60', 'CNY 1,000.00', 'CNY 2,000.00', 'CNY 0.00', 'CNY 9,345.60', 'CNY 12,300.00',
     ])
-    expect(wrapper.findAll('.ardash-kpi__note').map(note => note.text())).toEqual(['All imports', 'All imports'])
-    expect(wrapper.get('.ardash__kpis').text()).not.toContain('CNY')
-    expect(wrapper.findAll('.ardash-card__empty')).toHaveLength(2)
-    expect(wrapper.find('.agent-chart__row').exists()).toBe(false)
-    expect(wrapper.find('.bucket-chart').exists()).toBe(false)
+    expect(wrapper.findAll('.ardash-kpi__note').map(note => note.text())).toEqual([
+      'At 202610 · up 8.7%',
+      '8.1% of Total Due', '16.2% of Total Due', '0.0% of Total Due', '75.7% of Total Due',
+      'At 202610 Exchange Rate',
+    ])
+    expect(wrapper.findAll('.agent-chart__row')).toHaveLength(1)
+    expect(wrapper.get('.agent-chart__name').text()).toContain('ABC')
+    expect(wrapper.get('.agent-chart__name').text()).toContain('Alpha Logistics')
+    expect(wrapper.get('.ardash-card--agents .ardash-card__note').text()).toContain('62.5%')
+    expect(wrapper.getComponent({ name: 'ApexChart' }).props('series')).toEqual([
+      expect.objectContaining({ name: 'CNY (Local)', data: [600, 400, null, 200] }),
+      expect.objectContaining({ name: 'USD (Equivalent)', data: [80, 50, 20, 10] }),
+    ])
+    expect(wrapper.vm.currencyDraft).toHaveLength(0)
+    expect(wrapper.get('.ardash-currency-values').text()).toBe('All')
+    expect(wrapper.findAll('.ardash-filter__label').map(label => label.text())).toEqual([
+      'Period', 'Currency', 'Aging Method', 'Group By',
+    ])
+    expect(wrapper.text()).not.toContain('All Branches')
     wrapper.getComponent(FDatePicker).vm.$emit('update:dateValue', '2026/11')
     await flushPromises()
-    expect(statistics).toHaveBeenCalledTimes(1)
+    expect(statistics).toHaveBeenCalledTimes(2)
+    expect(statistics.mock.lastCall[0].params).toEqual({ period: '2026-11' })
+  })
+
+  it('币种多选连续勾选只发一次查询，关闭下拉立即按最终选择查询', async () => {
+    vi.useFakeTimers()
+    try {
+      const { statistics, aging } = mockDashboard()
+      const wrapper = mountPage(Dashboard)
+      await flushPromises()
+      expect(statistics).toHaveBeenCalledTimes(1)
+      expect(aging).toHaveBeenCalledTimes(1)
+
+      wrapper.vm.toggleCurrency('USD')
+      wrapper.vm.toggleCurrency('TWD')
+      await nextTick()
+      expect(wrapper.get('.ardash-currency-values').text()).toBe('USD+1')
+      expect(statistics).toHaveBeenCalledTimes(1)
+      expect(aging).toHaveBeenCalledTimes(1)
+
+      await vi.advanceTimersByTimeAsync(999)
+      await flushPromises()
+      expect(statistics).toHaveBeenCalledTimes(1)
+      expect(aging).toHaveBeenCalledTimes(1)
+
+      await vi.advanceTimersByTimeAsync(1)
+      await flushPromises()
+      expect(statistics).toHaveBeenCalledTimes(2)
+      expect(statistics.mock.lastCall[0].params.currencies).toEqual(['USD', 'TWD'])
+      expect(aging).toHaveBeenCalledTimes(2)
+
+      wrapper.vm.toggleCurrency('THB')
+      await nextTick()
+      expect(statistics).toHaveBeenCalledTimes(2)
+      wrapper.vm.flushCurrencyFilter()
+      await flushPromises()
+      expect(statistics).toHaveBeenCalledTimes(3)
+      expect(statistics.mock.lastCall[0].params.currencies).toEqual(['USD', 'TWD', 'THB'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('统计图会展示代理名称，并保留负数账龄段', async () => {
+    const { statistics } = mockDashboard()
+    statistics.mockResolvedValue({
+      success: true,
+      data: {
+        meta: { baseCurrency: 'CNY' },
+        summary: {
+          totalDue: 363_394_322.06, localCnyEquivalent: 363_394_322.06,
+          buckets: [
+            { key: 'current', amount: 134_423_664.49578, ratioPct: 36.99 },
+            { key: 'period1', amount: 84_293_498.42494, ratioPct: 23.2 },
+            { key: 'period2', amount: 33_615_390.46244, ratioPct: 9.25 },
+            { key: 'period3', amount: 111_061_757.75718, ratioPct: 30.56 },
+          ],
+        },
+        agentRanking: {
+          coveragePctOfOverdueAR: 94.05,
+          items: [{
+            code: 'EASINTHKG', name: 'Eastrong International',
+            current: 91_239_972.791, period1: 55_739_920.80348,
+            period2: 28_828_274.69112, period3: 106_001_935.94018,
+          }, {
+            code: 'JIASUGKUS', current: 848_217.96, period1: 1_016_814.5884,
+            period2: 336_754.24, period3: -360,
+          }],
+        },
+        agingByCurrency: [
+          { key: 'current', cnyLocal: 128_123_554.42282, usdEquivalent: 18_000_000 },
+          { key: 'period1', cnyLocal: 81_640_358.50494, usdEquivalent: 12_000_000 },
+          { key: 'period2', cnyLocal: 33_119_727.66244, usdEquivalent: 4_000_000 },
+          { key: 'period3', cnyLocal: 109_143_394.51718, usdEquivalent: 15_000_000 },
+        ],
+      },
+    })
+    const wrapper = mountPage(Dashboard)
+    await flushPromises()
+    expect(wrapper.findAll('.ardash-kpi__value').map(card => card.text())).toEqual([
+      'CNY 363,394,322.06', 'CNY 134,423,664.50', 'CNY 84,293,498.42',
+      'CNY 33,615,390.46', 'CNY 111,061,757.76', 'CNY 363,394,322.06',
+    ])
+    expect(wrapper.findAll('.ardash-kpi__note').map(note => note.text())).toEqual([
+      '36.99% of Total Due', '23.2% of Total Due', '9.25% of Total Due', '30.56% of Total Due',
+    ])
+    expect(wrapper.findAll('.agent-chart__row')).toHaveLength(2)
+    expect(wrapper.get('.agent-chart__name').text()).toContain('EASINTHKG')
+    expect(wrapper.get('.agent-chart__name').text()).toContain('Eastrong International')
+    await wrapper.get('.agent-chart__row').trigger('mouseenter')
+    expect(wrapper.get('.agent-chart__tooltip').text()).toContain('EASINTHKG')
+    expect(wrapper.get('.agent-chart__tooltip').text()).toContain('91,239,972.79')
+    expect(wrapper.get('.ardash-card--agents .ardash-card__note').text()).toContain('94.05%')
+    expect(wrapper.getComponent({ name: 'ApexChart' }).props('series').map(item => item.name)).toEqual([
+      'CNY (Local)', 'USD (Equivalent)',
+    ])
+    expect(wrapper.get('.agent-chart__x').text()).toContain('281.8M')
   })
 
   it('统计刷新取消旧请求，失败独立于明细，重试后不被旧数据覆盖', async () => {
@@ -111,16 +271,18 @@ describe('Eastrong 页面', () => {
     const pending = Promise.withResolvers()
     statistics.mockReturnValueOnce(pending.promise)
       .mockResolvedValueOnce({ success: false, msg: 'Statistics unavailable' })
-      .mockResolvedValueOnce({ success: true, data: { amount_summary: { total_ar_invoice_amount: -10 } } })
+      .mockResolvedValueOnce({ success: true, data: { meta: { baseCurrency: 'CNY' }, summary: { totalDue: -10 } } })
     aging.mockResolvedValue({ success: true, data: { items: [{ pk: '1', aas_account_code: 'LIVE' }], totalCount: 1 } })
     const wrapper = mountPage(Dashboard)
     await flushPromises()
+    expect(wrapper.findAll('.ardash-card__loading')).toHaveLength(2)
     const refresh = wrapper.get('.ardash__head-actions button:first-child')
     expect(refresh.find('.v-progress-circular').exists()).toBe(true)
     await refresh.trigger('click')
     await flushPromises()
     expect(statistics.mock.calls[0][0].signal.aborted).toBe(true)
     expect(refresh.find('.v-progress-circular').exists()).toBe(false)
+    expect(wrapper.find('.ardash-card__loading').exists()).toBe(false)
     expectErrorToast(wrapper, 'Statistics unavailable')
     expect(wrapper.get('tbody').text()).toContain('LIVE')
     expect(wrapper.get('.ardash-kpi__value').text()).toBe('—')
@@ -129,9 +291,28 @@ describe('Eastrong 页面', () => {
     pending.resolve({ success: true, data: { amount_summary: { total_ar_invoice_amount: 1200 } } })
     await flushPromises()
     expect(wrapper.text()).not.toContain('Statistics unavailable')
-    expect(wrapper.get('.ardash-kpi__value').text()).toBe('-10.00')
+    expect(wrapper.get('.ardash-kpi__value').text()).toBe('CNY -10.00')
     expect(wrapper.findAll('.ardash-kpi__value').at(-1).text()).toBe('—')
     expect(aging).toHaveBeenCalledTimes(3)
+  })
+
+  it('看板期间、币种、分支和账龄口径会发给 statistics，全部币种不传 currencies', () => {
+    expect(mapArStatisticsParams({
+      period: '2026/12', currency: ['USD'], branch: 'SHA', agingMethod: 'invoiceDate', groupBy: 'currency',
+    }, 14)).toEqual({
+      period: '2026-12', currencies: ['USD'], branch: 'SHA', aging_method: 'INVOICE_DATE', group_by: 'currency',
+    })
+    expect(mapArStatisticsParams({
+      currency: [
+        'AUD', 'CNY', 'EUR', 'GBP', 'HKD', 'JPY', 'KRW', 'MYR', 'NZD', 'RUB', 'SGD', 'THB', 'TWD', 'USD',
+      ],
+      branch: 'all', groupBy: 'agent',
+    }, 14)).toEqual({})
+    expect(mapArStatisticsParams({ currency: [], branch: 'all', groupBy: 'agent' }, 14)).toEqual({})
+    const chart = mapArAgentChart([{ code: 'A', segments: [10, -4, 0, null] }])
+    expect(chart.min).toBe(-4)
+    expect(chart.max).toBe(10)
+    expect(chart.rows[0].segments.map(item => item.index)).toEqual([0, 1])
   })
 
   it('请求拦截器已处理的错误和取消的请求不重复提示', async () => {
@@ -191,7 +372,7 @@ describe('Eastrong 页面', () => {
     await flushPromises()
     const query = { Sorting: 'aas_invoice_amount asc', aas_period: '2026/12', SkipCount: 0 }
     expect(old.signal.aborted).toBe(true)
-    expect(service.mock.lastCall[0].params).toEqual({ ...query, MaxResultCount: 200 })
+    expect(aging.mock.lastCall[0].params).toEqual({ ...query, MaxResultCount: 200 })
     pending.resolve({ success: true, data: { items: [], totalCount: 0 } })
     await flushPromises()
     expect(wrapper.get('tbody').text()).toContain('NEW')
@@ -223,13 +404,17 @@ describe('Eastrong 页面', () => {
   })
 
   it('币种单选和多选按服务端条件查询，不发送无对应字段的分支和分组', () => {
-    const filters = { currency: ['USD'], agingMethod: 'invoiceDate', branch: 'SHA', groupBy: 'agent' }
-    expect(mapArAgingParams(filters, 4, 'ABC', [])).toEqual({
+    const filters = {
+      currency: ['USD'], agingMethod: 'invoiceDate', localCurrency: 'CNY', branch: 'SHA', groupBy: 'agent',
+    }
+    expect(mapArAgingParams(filters, 14, 'ABC', [])).toEqual({
       aas_account_code: 'ABC', aas_invoice_currency: 'USD', aas_aging_method: 'invoiceDate',
+      aas_local_currency: 'CNY',
     })
-    expect(mapArAgingParams({ currency: ['CNY', 'USD'] }, 4, '', [])).toEqual({
+    expect(mapArAgingParams({ currency: ['CNY', 'USD'] }, 14, '', [])).toEqual({
       'filters[0].key': 'aas_invoice_currency', 'filters[0].op': 'In', 'filters[0].val': 'CNY,USD',
     })
+    expect(mapArAgingParams({ currency: [] }, 14, '', [])).toEqual({})
   })
 
   it('首页加载错误不展示演示行，刷新重试成功，导出错误不会保存为 Excel', async () => {
@@ -264,23 +449,24 @@ describe('Eastrong 页面', () => {
     expect(rows()).toHaveLength(8)
     expect(wrapper.get('.ardash-pagination').text()).toContain('Showing 1-8 of 8')
     expect(wrapper.findComponent(FDataTableHeaders).exists()).toBe(false)
-    wrapper.getComponent({ name: 'VSelect' }).vm.$emit('update:modelValue', 'SHA')
+    wrapper.vm.toggleCurrency('USD')
+    wrapper.vm.flushCurrencyFilter()
     await nextTick()
-    expect(rows()).toHaveLength(2)
-    expect(wrapper.get('.ardash-pagination').text()).toContain('Showing 1-2 of 2')
+    expect(rows()).toHaveLength(4)
+    expect(wrapper.get('.ardash-pagination').text()).toContain('Showing 1-4 of 4')
     const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:demo')
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     await wrapper.get('.ardash-detail-actions button:last-child').trigger('click')
     const csv = await createUrl.mock.calls[0][0].text()
-    expect(csv.split('\n')).toHaveLength(3)
-    expect(csv).toContain('"SHA"')
-    expect(csv).not.toContain('"NGB"')
+    expect(csv.split('\n')).toHaveLength(5)
+    expect(csv).toContain('"USD"')
+    expect(csv).not.toContain('"CNY"')
     await wrapper.get('.ardash__head-actions button:nth-child(2)').trigger('click')
     expect(rows()).toHaveLength(8)
     expect(service).not.toHaveBeenCalled()
   })
 
-  it('运单保留 14 列和排序，关闭表头筛选，匹配双方分行展示，统计卡不取列表数据', async () => {
+  it('运单保留 14 列和排序，关闭表头筛选，匹配双方分行展示，统计卡取独立统计接口', async () => {
     const match = {
       pk: 'match-1', ar_tth_pk: 'ar-id', ap_tth_pk: 'ap-id', nam_match_date: '2026-12-01',
       nam_job_number: 'JOB1', nam_house: 'H1', nam_master: 'M1', nam_transport_mode: 'SEA',
@@ -288,12 +474,23 @@ describe('Eastrong 页面', () => {
       nam_ar_account: 'Buyer', nam_ar_invoice_amount: 1000, nam_ar_local_amount: 7200,
       nam_ap_account: 'Seller', nam_ap_invoice_amount: -250, nam_ap_local_amount: -1800,
     }
-    service.mockResolvedValueOnce({ success: true, data: { items: [match], totalCount: 1 } })
+    const { matching, stats } = mockShipments({
+      list: () => Promise.resolve({ success: true, data: { items: [match], totalCount: 1 } }),
+      statistics: () => Promise.resolve({
+        success: true,
+        data: {
+          shipments_count: 65_204, total_ar: 57_566_880.7, total_ap: -11_256_885.84, net: 68_823_766.54,
+        },
+      }),
+    })
     const wrapper = mountPage(Shipments)
     await flushPromises()
-    expect(service).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    expect(matching).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       method: 'get', url: '/ar-report/net-ar-ap-matching',
       params: { SkipCount: 0, MaxResultCount: 200 },
+    }))
+    expect(stats).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      method: 'get', url: '/ar-report/net-ar-ap-matching/statistics', params: {},
     }))
     expect(wrapper.find('.edash-report-table.v-table--fixed-header > .v-table__wrapper').exists()).toBe(true)
     expect(wrapper.findAll('thead th')).toHaveLength(14)
@@ -308,7 +505,12 @@ describe('Eastrong 页面', () => {
     ])
     expect(wrapper.get('.ship-count').text()).toContain('2 rows')
     expect(wrapper.get('.ship-pagination').text()).toContain('Showing 1-1 of 1')
-    expect(wrapper.findAll('.edash-kpi__value').map(card => card.text())).toEqual(['—', '—', '—', '—'])
+    expect(wrapper.findAll('.edash-kpi__value').map(card => card.text())).toEqual([
+      '65,204', '57,566,880.70', '-11,256,885.84', '68,823,766.54',
+    ])
+    expect(wrapper.findAllComponents({ name: 'VSelect' })[2].props('items').map(item => item.value)).toEqual([
+      '', 'AUD', 'CNY', 'EUR', 'GBP', 'HKD', 'JPY', 'KRW', 'MYR', 'NZD', 'RUB', 'SGD', 'THB', 'TWD', 'USD',
+    ])
   })
 
   it('运单每次仅查询一页，展开行不二次分页，切换币种从首页查询一次', async () => {
@@ -319,17 +521,23 @@ describe('Eastrong 页面', () => {
       id: 200, nam_job_number: 'JOB200', nam_ar_account: 'B', nam_currency: 'CNY', nam_flight_vessel_voyage: 'Vessel B',
       nam_ar_invoice_amount: 0, nam_ap_invoice_amount: 0, nam_ap_local_amount: 0,
     }
-    service.mockResolvedValueOnce({ success: true, data: { items, totalCount: 201 } })
-      .mockResolvedValueOnce({ success: true, data: { items: [last], totalCount: 201 } })
+    const { matching, stats } = mockShipments({
+      list: vi.fn()
+        .mockResolvedValueOnce({ success: true, data: { items, totalCount: 201 } })
+        .mockResolvedValueOnce({ success: true, data: { items: [last], totalCount: 201 } })
+        .mockResolvedValue({ success: true, data: { items: [last], totalCount: 1 } }),
+    })
     const wrapper = mountPage(Shipments)
     await flushPromises()
-    expect(service).toHaveBeenCalledTimes(1)
+    expect(matching).toHaveBeenCalledTimes(1)
+    expect(stats).toHaveBeenCalledTimes(1)
     expect(wrapper.findAll('tbody tr')).toHaveLength(201)
     expect(wrapper.get('.ship-pagination').text()).toContain('Showing 1-200 of 201')
     await wrapper.get('.ship-pagination__pages button:last-child').trigger('click')
     await flushPromises()
-    expect(service).toHaveBeenCalledTimes(2)
-    expect(service.mock.lastCall[0].params).toEqual({ SkipCount: 200, MaxResultCount: 200 })
+    expect(matching).toHaveBeenCalledTimes(2)
+    expect(stats).toHaveBeenCalledTimes(1)
+    expect(matching.mock.lastCall[0].params).toEqual({ SkipCount: 200, MaxResultCount: 200 })
     expect(wrapper.get('.ship-pagination').text()).toContain('Showing 201-201 of 201')
     expect(wrapper.findAll('tbody tr')).toHaveLength(1)
     expect(wrapper.find('.edash-page-head .edash-search').exists()).toBe(false)
@@ -339,18 +547,22 @@ describe('Eastrong 页面', () => {
     expect(wrapper.get('tbody').text()).toContain('0.00')
     wrapper.findAllComponents({ name: 'VSelect' })[2].vm.$emit('update:modelValue', 'CNY')
     await flushPromises()
-    expect(service).toHaveBeenCalledTimes(2)
+    expect(matching).toHaveBeenCalledTimes(2)
     await wrapper.get('.ship-filters').trigger('submit')
     await flushPromises()
-    expect(service).toHaveBeenCalledTimes(3)
-    expect(service.mock.lastCall[0].params).toEqual({
+    expect(matching).toHaveBeenCalledTimes(3)
+    expect(stats).toHaveBeenCalledTimes(2)
+    expect(matching.mock.lastCall[0].params).toEqual({
       nam_job_number: 'JOB42', nam_currency: 'CNY', SkipCount: 0, MaxResultCount: 200,
     })
+    expect(stats.mock.lastCall[0].params).toEqual({ nam_job_number: 'JOB42', nam_currency: 'CNY' })
   })
 
   it('运单按账别查客户，翻页沿用已提交条件，重置清空条件并从第一页重新查询', async () => {
     const item = { id: 1, nam_ar_account: 'Buyer', nam_ap_account: 'Seller' }
-    service.mockResolvedValue({ success: true, data: { items: [item], totalCount: 401 } })
+    const { matching, stats } = mockShipments({
+      list: () => Promise.resolve({ success: true, data: { items: [item], totalCount: 401 } }),
+    })
     const wrapper = mountPage(Shipments)
     await flushPromises()
     const form = wrapper.get('.ship-filters')
@@ -365,68 +577,82 @@ describe('Eastrong 页面', () => {
     await nextTick()
     await form.trigger('submit')
     await flushPromises()
-    expect(service.mock.lastCall[0].params).toEqual({
+    expect(matching.mock.lastCall[0].params).toEqual({
       nam_currency: 'USD', SkipCount: 0, MaxResultCount: 200,
     })
+    expect(stats.mock.lastCall[0].params).toEqual({ nam_currency: 'USD' })
     expect(wrapper.get('tbody').text()).not.toContain('Seller')
     await input.setValue(' Buyer ')
     await form.trigger('submit')
     await flushPromises()
-    expect(service.mock.lastCall[0].params).toEqual({
+    expect(matching.mock.lastCall[0].params).toEqual({
       nam_ar_account: 'Buyer', nam_currency: 'USD', SkipCount: 0, MaxResultCount: 200,
     })
+    expect(stats.mock.lastCall[0].params).toEqual({ nam_ar_account: 'Buyer', nam_currency: 'USD' })
     ledger.vm.$emit('update:modelValue', 'AP')
     await input.setValue('Seller')
     await wrapper.get('.ship-pagination__pages button:last-child').trigger('click')
     await flushPromises()
-    expect(service.mock.lastCall[0].params).toEqual({
+    expect(matching.mock.lastCall[0].params).toEqual({
       nam_ar_account: 'Buyer', nam_currency: 'USD', SkipCount: 200, MaxResultCount: 200,
     })
     await form.trigger('submit')
     await flushPromises()
-    expect(service.mock.lastCall[0].params).toEqual({
+    expect(matching.mock.lastCall[0].params).toEqual({
       nam_ap_account: 'Seller', nam_currency: 'USD', SkipCount: 0, MaxResultCount: 200,
     })
+    expect(stats.mock.lastCall[0].params).toEqual({ nam_ap_account: 'Seller', nam_currency: 'USD' })
     expect(wrapper.get('tbody').text()).not.toContain('Buyer')
     await reset.trigger('click')
     await flushPromises()
     expect(input.element.value).toBe('')
-    expect(service).toHaveBeenCalledTimes(6)
-    expect(service.mock.lastCall[0].params).toEqual({ SkipCount: 0, MaxResultCount: 200 })
+    expect(matching).toHaveBeenCalledTimes(6)
+    expect(stats).toHaveBeenCalledTimes(5)
+    expect(matching.mock.lastCall[0].params).toEqual({ SkipCount: 0, MaxResultCount: 200 })
+    expect(stats.mock.lastCall[0].params).toEqual({})
     expect(wrapper.findAll('tbody tr')).toHaveLength(2)
   })
 
   it('超过五万条匹配时仍只加载首屏，点击末页直接按偏移量查询', async () => {
     const items = [{ id: 1, nam_ar_account: 'Buyer' }]
-    service.mockResolvedValueOnce({ success: true, data: { items, totalCount: 50_001 } })
-      .mockResolvedValueOnce({ success: true, data: { items: [{ id: 50_001, nam_ar_account: 'Last' }], totalCount: 50_001 } })
+    const { matching } = mockShipments({
+      list: vi.fn()
+        .mockResolvedValueOnce({ success: true, data: { items, totalCount: 50_001 } })
+        .mockResolvedValueOnce({ success: true, data: { items: [{ id: 50_001, nam_ar_account: 'Last' }], totalCount: 50_001 } }),
+    })
     const wrapper = mountPage(Shipments)
     await flushPromises()
-    expect(service).toHaveBeenCalledTimes(1)
+    expect(matching).toHaveBeenCalledTimes(1)
     expect(wrapper.get('tbody').text()).toContain('Buyer')
     expect(wrapper.get('.ship-pagination').text()).toContain('Showing 1-200 of 50001')
     await wrapper.get('.ship-pagination__pages button:nth-last-child(2)').trigger('click')
     await flushPromises()
-    expect(service).toHaveBeenCalledTimes(2)
-    expect(service.mock.lastCall[0].params).toEqual({ SkipCount: 50_000, MaxResultCount: 200 })
+    expect(matching).toHaveBeenCalledTimes(2)
+    expect(matching.mock.lastCall[0].params).toEqual({ SkipCount: 50_000, MaxResultCount: 200 })
     expect(wrapper.get('tbody').text()).toContain('Last')
     expect(openMessage).not.toHaveBeenCalled()
   })
 
   it('运单提交新查询取消旧请求，加载失败不回退到演示值，可重试', async () => {
     const pending = Promise.withResolvers()
-    service.mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ success: false, msg: 'Ledger failed' })
+    const { matching } = mockShipments({
+      list: vi.fn()
+        .mockReturnValueOnce(pending.promise)
+        .mockResolvedValueOnce({ success: false, msg: 'Ledger failed' })
+        .mockResolvedValueOnce({
+          success: true,
+          data: { items: [{ pk: 'new', nam_job_number: 'NEW', nam_currency: 'USD', nam_ap_account: 'AP-A' }], totalCount: 1 },
+        }),
+    })
     const wrapper = mountPage(Shipments)
     expect(wrapper.getComponent({ name: 'VDataTable' }).props('loading')).toBe(true)
     wrapper.findAllComponents({ name: 'VSelect' })[2].vm.$emit('update:modelValue', 'USD')
     await wrapper.get('.ship-filters').trigger('submit')
     await flushPromises()
-    expect(service.mock.calls[0][0].signal.aborted).toBe(true)
-    expect(service.mock.lastCall[0].params.nam_currency).toBe('USD')
+    expect(matching.mock.calls[0][0].signal.aborted).toBe(true)
+    expect(matching.mock.lastCall[0].params.nam_currency).toBe('USD')
     expectErrorToast(wrapper, 'Ledger failed')
     expect(wrapper.text()).not.toContain('16,059')
-    const match = { pk: 'new', nam_job_number: 'NEW', nam_currency: 'USD', nam_ap_account: 'AP-A' }
-    service.mockResolvedValueOnce({ success: true, data: { items: [match], totalCount: 1 } })
     await wrapper.get('.edash-panel__header button').trigger('click')
     await flushPromises()
     pending.resolve({ success: true, data: { items: [], totalCount: 0 } })

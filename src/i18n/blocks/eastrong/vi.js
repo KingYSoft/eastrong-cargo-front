@@ -38,11 +38,16 @@ export default {
       period: 'Kỳ',
       currency: 'Loại tiền',
       branch: 'Chi nhánh',
+      localCurrency: 'Nội tệ',
       agingMethod: 'Tiêu chí tuổi nợ',
       groupBy: 'Nhóm theo',
       allBranches: 'Tất cả chi nhánh',
     },
-    currency: { cny: 'Nhân dân tệ', usd: 'Đô la', eur: 'Euro', hkd: 'Đô la Hồng Kông' },
+    currency: {
+      aud: 'Đô la Úc', cny: 'Nhân dân tệ', eur: 'Euro', gbp: 'Bảng Anh', hkd: 'Đô la Hồng Kông',
+      jpy: 'Yên Nhật', krw: 'Won Hàn Quốc', myr: 'Ringgit Malaysia', nzd: 'Đô la New Zealand',
+      rub: 'Rúp Nga', sgd: 'Đô la Singapore', thb: 'Baht Thái', twd: 'Đô la Đài Loan', usd: 'Đô la Mỹ',
+    },
     groupBy: { agent: 'Đại lý', account: 'Khách hàng', branch: 'Chi nhánh' },
     kpi: {
       totalDue: 'Tổng phải thu',
@@ -62,6 +67,7 @@ export default {
     kpiNotes: {
       allImports: 'Tất cả lần nhập',
       exchange: 'Tại [[period]] · tăng [[change]]',
+      exchangeDown: 'Tại [[period]] · giảm [[change]]',
       ofTotal: '[[percent]] trên tổng phải thu',
       exchangeRate: 'Theo tỷ giá [[period]]',
     },
@@ -69,6 +75,7 @@ export default {
     topAgentsNote: '12 đại lý hàng đầu chiếm [[percent]] tổng phải thu quá hạn.',
     agingBucketsByCurrency: 'Phân bổ tuổi nợ theo loại tiền',
     outstandingCnyEquivalent: 'Phải thu chưa thu (quy đổi CNY)',
+    outstandingLocal: 'Phải thu chưa thu ([[currency]])',
     series: { cnyLocal: 'CNY (nội tệ)', usdEquivalent: 'USD (quy đổi)' },
     detailedArTransactions: 'Chi tiết giao dịch phải thu (Xem trước)',
     showingTransactions: 'Hiển thị [[from]]-[[to]] / [[total]] giao dịch',
@@ -151,6 +158,7 @@ export default {
     pageRows: '[[count]] dòng trên trang này',
     showingMatches: 'Hiển thị [[from]]-[[to]] trong [[total]] bản ghi đối chiếu',
     loadFailed: 'Không thể tải dữ liệu lô hàng. Vui lòng thử lại.',
+    statisticsFailed: 'Không thể tải thống kê lô hàng. Vui lòng thử lại.',
     columns: {
       etd: 'Ngày khởi hành dự kiến',
       invoiceDate: 'Ngày hóa đơn',

@@ -1,33 +1,37 @@
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { queryArStatistics } from '@/api/ar-report'
-import { mapArStatistics } from '@/composables/mapArReport'
+import { mapArStatistics, mapArStatisticsParams } from '@/composables/mapArReport'
 import { useEastrongLocale } from '@/composables/useEastrongLocale'
 import { useReportToast } from '@/composables/useReportToast'
 
-export function useArStatistics() {
+export function useArStatistics(filters, currencyCount) {
   const { L } = useEastrongLocale()
   const toast = useReportToast()
-  const amounts = ref({})
+  const dashboard = ref(mapArStatistics())
   const loading = ref(false)
-  let controller
+  const revision = ref(0)
+  const params = computed(() => mapArStatisticsParams(filters.value, currencyCount))
 
-  async function refresh() {
-    controller?.abort()
-    controller = new AbortController()
+  function refresh() {
+    revision.value++
+  }
+
+  watch([params, revision], async ([query], previous, onCleanup) => {
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
     const { signal } = controller
     loading.value = true
-    amounts.value = {}
+    dashboard.value = mapArStatistics()
     try {
-      // 导入周与账龄期间不是同一维度，首页统计默认覆盖全部导入。
-      const result = await queryArStatistics({}, signal)
+      const result = await queryArStatistics(query, signal)
       if (signal.aborted) {
         return
       }
-      if (!result?.success || result.errCode === -1 || !result.data) {
+      if (!result?.success || result.errCode === -1 || !result.data?.summary) {
         toast.error(result?.msg || L('dashboard.statisticsFailed'), result)
         return
       }
-      amounts.value = mapArStatistics(result.data)
+      dashboard.value = mapArStatistics(result.data)
     } catch (error) {
       if (!signal.aborted) {
         toast.error(error.response?.data?.msg || L('dashboard.statisticsFailed'), error)
@@ -37,9 +41,7 @@ export function useArStatistics() {
         loading.value = false
       }
     }
-  }
+  }, { immediate: true })
 
-  onBeforeUnmount(() => controller?.abort())
-  refresh()
-  return { amounts, loading, refresh }
+  return { dashboard, loading, refresh }
 }
