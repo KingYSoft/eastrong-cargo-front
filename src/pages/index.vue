@@ -76,6 +76,7 @@
                 class="ardash-currency-values"
                 :class="{ 'ardash-currency-values--empty': currencyDraft.length === 0 }"
               >{{ currencyDisplay }}</span>
+
               <v-icon class="ardash-filter__chevron" icon="mdi-chevron-down" size="14" />
             </button>
           </template>
