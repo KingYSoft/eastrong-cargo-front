@@ -2,12 +2,10 @@ import { formatAmount } from '@/composables/mapArReport'
 
 const countFormat = new Intl.NumberFormat('en-US')
 
-export function mapNetArApParams({ keyword, ledger, currency }) {
+export function mapNetArApParams({ keyword, currency }) {
   const params = {}
   if (keyword) {
-    // 三个 Contains 条件在服务端按 AND 组合，只传当前查询的字段。
-    const field = ledger === 'AR' ? 'nam_ar_account' : ledger === 'AP' ? 'nam_ap_account' : 'nam_job_number'
-    params[field] = keyword
+    params.search_keyword = keyword
   }
   if (currency) {
     params.nam_currency = currency
@@ -15,18 +13,38 @@ export function mapNetArApParams({ keyword, ledger, currency }) {
   return params
 }
 
+export function mapNetArApStatisticsParams({ keyword, ledger, currency }) {
+  const params = {}
+  if (keyword) {
+    params.search_keyword = keyword
+  }
+  if (ledger) {
+    params.ar_ap_type = ledger
+  }
+  if (currency) {
+    params.currency = currency
+  }
+  return params
+}
+
 const emptyStatistics = () => ({ count: '—', ar: '—', ap: '—', net: '—' })
+
+function money(value, currency) {
+  const amount = formatAmount(value)
+  return currency ? `${currency} ${amount}` : amount
+}
 
 // 运单统计卡只使用独立统计接口，不从列表总数或当页金额汇总。
 export function mapNetArApStatistics(data) {
   if (!data) {
     return emptyStatistics()
   }
+  const currency = data.base_currency?.trim() || ''
   return {
     count: Number.isInteger(data.shipments_count) ? countFormat.format(data.shipments_count) : '—',
-    ar: Number.isFinite(data.total_ar) ? formatAmount(data.total_ar) : '—',
-    ap: Number.isFinite(data.total_ap) ? formatAmount(data.total_ap) : '—',
-    net: Number.isFinite(data.net) ? formatAmount(data.net) : '—',
+    ar: Number.isFinite(data.total_ar) ? money(data.total_ar, currency) : '—',
+    ap: Number.isFinite(data.total_ap) ? money(data.total_ap, currency) : '—',
+    net: Number.isFinite(data.net) ? money(data.net, currency) : '—',
   }
 }
 

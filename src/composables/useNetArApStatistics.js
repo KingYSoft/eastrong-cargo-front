@@ -1,6 +1,6 @@
 import { ref, watch } from 'vue'
 import { queryNetArApMatchingStatistics } from '@/api/ar-report'
-import { mapNetArApParams, mapNetArApStatistics } from '@/composables/mapNetArAp'
+import { mapNetArApStatistics, mapNetArApStatisticsParams } from '@/composables/mapNetArAp'
 import { useEastrongLocale } from '@/composables/useEastrongLocale'
 import { useReportToast } from '@/composables/useReportToast'
 
@@ -22,7 +22,7 @@ export function useNetArApStatistics(query) {
     loading.value = true
     summary.value = mapNetArApStatistics()
     try {
-      const result = await queryNetArApMatchingStatistics(mapNetArApParams(criteria), signal)
+      const result = await queryNetArApMatchingStatistics(mapNetArApStatisticsParams(criteria), signal)
       if (signal.aborted) {
         return
       }
