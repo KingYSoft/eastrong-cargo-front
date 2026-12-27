@@ -286,6 +286,7 @@
     columns.map(col => ({
       key: col.field,
       title: L(col.label),
+      width: col.width,
       sortable: true,
       sort: NUMERIC_FIELDS.has(col.field) ? compareAmounts : undefined,
       align: NUMERIC_FIELDS.has(col.field) ? 'end' : 'start',
@@ -404,13 +405,15 @@
     overflow-x: auto;
   }
 
-  /* 使用 ebooking 原生的 .table-filter 表头样式；此处仅补充与当前页面对齐的细节 */
+  /* 使用 ebooking 原生的 .table-filter 表头样式；此处收紧内边距并保证单行展示 */
   .ship-vtable {
     :deep(.v-data-table-header__content) {
       gap: 2px;
     }
 
-    :deep(thead th) {
+    :deep(thead th),
+    :deep(tbody td) {
+      padding: 0 10px;
       white-space: nowrap;
     }
   }

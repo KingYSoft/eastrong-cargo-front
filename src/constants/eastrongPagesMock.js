@@ -49,22 +49,22 @@ export const SHIPMENT_SUMMARY = [
   { key: 'net', label: 'shipments.summary.net', value: 'HK$ 18.3M', icon: 'mdi-scale-balance', color: '#8b5cf6' },
 ]
 
-/** Shipments 表格列（来自 Net AR&AP 真实字段，中文标签） */
+/** Shipments 表格列（来自 Net AR&AP 真实字段，按单行展示设定列宽） */
 export const SHIPMENT_COLUMNS = [
-  { field: 'etd', label: 'shipments.columns.etd', },
-  { field: 'invoiceDate', label: 'shipments.columns.invoiceDate', },
-  { field: 'account', label: 'shipments.columns.account', },
-  { field: 'ledger', label: 'shipments.columns.ledger', },
-  { field: 'type', label: 'shipments.columns.type', },
-  { field: 'transaction', label: 'shipments.columns.transaction', },
-  { field: 'job', label: 'shipments.columns.job', },
-  { field: 'house', label: 'shipments.columns.house', },
-  { field: 'master', label: 'shipments.columns.master', },
-  { field: 'mode', label: 'shipments.columns.mode', },
-  { field: 'vessel', label: 'shipments.columns.vessel', },
-  { field: 'currency', label: 'shipments.columns.currency', },
-  { field: 'invoiceTotal', label: 'shipments.columns.invoiceTotal', },
-  { field: 'localTotal', label: 'shipments.columns.localTotal', }
+  { field: 'etd', label: 'shipments.columns.etd', width: 105 },
+  { field: 'invoiceDate', label: 'shipments.columns.invoiceDate', width: 145 },
+  { field: 'account', label: 'shipments.columns.account', width: 125 },
+  { field: 'ledger', label: 'shipments.columns.ledger', width: 110 },
+  { field: 'type', label: 'shipments.columns.type', width: 95 },
+  { field: 'transaction', label: 'shipments.columns.transaction', width: 165 },
+  { field: 'job', label: 'shipments.columns.job', width: 100 },
+  { field: 'house', label: 'shipments.columns.house', width: 130 },
+  { field: 'master', label: 'shipments.columns.master', width: 130 },
+  { field: 'mode', label: 'shipments.columns.mode', width: 100 },
+  { field: 'vessel', label: 'shipments.columns.vessel', width: 220 },
+  { field: 'currency', label: 'shipments.columns.currency', width: 130 },
+  { field: 'invoiceTotal', label: 'shipments.columns.invoiceTotal', width: 145 },
+  { field: 'localTotal', label: 'shipments.columns.localTotal', width: 145 },
 ]
 
 /** Shipments 表格数据（静态 mock） */

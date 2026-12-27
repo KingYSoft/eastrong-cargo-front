@@ -9,6 +9,8 @@ export const agingFields = {
 
 const amountFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const formatAmount = value => Number.isFinite(value) ? amountFormat.format(value) : ''
+// 后端日期为 ISO 字符串，表格只展示日期部分
+export const formatDate = value => String(value ?? '').slice(0, 10)
 const chartAmountFormat = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 export const formatChartAmount = value => Number.isFinite(value) ? chartAmountFormat.format(value) : ''
 const percentFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 })
@@ -112,13 +114,34 @@ export function mapArStatistics(data) {
   }
 }
 
-// 账龄汇总不是逐笔发票，未提供的 UI 列留空，不从主键或多个账龄段推断。
+// 账龄分桶后端枚举映射到 analytics.aging.* 的 i18n key，无匹配则留空
+const agingBucketKeys = {
+  current: 'analytics.aging.current',
+  period1: 'analytics.aging.p1',
+  period2: 'analytics.aging.p2',
+  period3: 'analytics.aging.p3',
+  '3+ period': 'analytics.aging.p3plus',
+  period3plus: 'analytics.aging.p3plus',
+}
+
+function mapAgingBucket(value) {
+  return agingBucketKeys[String(value ?? '').trim().toLowerCase()] || ''
+}
+
 export function mapArAgingRow(row) {
   return {
     key: row.pk || row.id,
     code: row.aas_account_code,
+    name: row.aas_account_name,
+    invoice: row.aas_invoice_no,
+    job: row.aas_job_number,
+    invoiceDate: formatDate(row.aas_invoice_date),
+    dueDate: formatDate(row.aas_due_date),
     currency: row.aas_invoice_currency,
     amount: formatAmount(row.aas_invoice_amount),
+    agingDays: row.aas_aging_days,
+    agingBucket: mapAgingBucket(row.aas_aging_bucket),
+    branch: row.aas_branch,
     localCny: row.aas_local_currency?.trim().toUpperCase() === 'CNY'
       ? formatAmount(row.aas_local_equivalent)
       : '',

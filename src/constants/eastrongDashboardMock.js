@@ -195,20 +195,20 @@ export const EASTRONG_CURRENCY_BUCKETS = {
   ],
 }
 
-/** 明细表列，label 为 i18n key */
+/** 明细表列，label 为 i18n key，按单行展示设定列宽 */
 export const EASTRONG_TRANSACTION_COLUMNS = [
-  { field: 'code', label: 'dashboard.columns.agentCode' },
-  { field: 'name', label: 'dashboard.columns.agentName' },
-  { field: 'invoice', label: 'dashboard.columns.invoiceTransaction' },
-  { field: 'job', label: 'dashboard.columns.jobHouseRef' },
-  { field: 'invoiceDate', label: 'dashboard.columns.invoiceDate' },
-  { field: 'dueDate', label: 'dashboard.columns.dueDate' },
-  { field: 'currency', label: 'dashboard.columns.currency' },
-  { field: 'amount', label: 'dashboard.columns.amount' },
-  { field: 'agingDays', label: 'dashboard.columns.agingDays' },
-  { field: 'agingBucket', label: 'dashboard.columns.agingBucket' },
-  { field: 'branch', label: 'dashboard.columns.branch' },
-  { field: 'localCny', label: 'dashboard.columns.localCny' },
+  { field: 'code', label: 'dashboard.columns.agentCode', width: 130 },
+  { field: 'name', label: 'dashboard.columns.agentName', width: 150 },
+  { field: 'invoice', label: 'dashboard.columns.invoiceTransaction', width: 195 },
+  { field: 'job', label: 'dashboard.columns.jobHouseRef', width: 150 },
+  { field: 'invoiceDate', label: 'dashboard.columns.invoiceDate', width: 145 },
+  { field: 'dueDate', label: 'dashboard.columns.dueDate', width: 120 },
+  { field: 'currency', label: 'dashboard.columns.currency', width: 120 },
+  { field: 'amount', label: 'dashboard.columns.amount', width: 120 },
+  { field: 'agingDays', label: 'dashboard.columns.agingDays', width: 130 },
+  { field: 'agingBucket', label: 'dashboard.columns.agingBucket', width: 145 },
+  { field: 'branch', label: 'dashboard.columns.branch', width: 105 },
+  { field: 'localCny', label: 'dashboard.columns.localCny', width: 125 },
 ]
 
 /** 明细表数据；agingBucket 沿用 analytics.aging.* 的 i18n key */

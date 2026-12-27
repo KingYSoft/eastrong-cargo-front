@@ -418,6 +418,11 @@
               <v-icon class="v-data-table-header__sort-icon" :icon="getSortIcon(column)" size="16" />
             </div>
           </template>
+
+          <!-- 账龄分档：翻译 + 橙色徽章 -->
+          <template #item.agingBucket="{ item }">
+            <span class="ardash-bucket">{{ L(item.agingBucket) }}</span>
+          </template>
         </v-data-table-server>
 
         <v-data-table
@@ -586,6 +591,7 @@
     transactionColumns.map(col => ({
       key: col.field,
       title: L(col.label),
+      width: col.width,
       sortable: previewMode || Object.hasOwn(agingFields, col.field),
       sort: MONEY_FIELDS.has(col.field) || col.field === 'agingDays'
         ? compareAmounts
@@ -1393,19 +1399,15 @@
     overflow-x: auto;
   }
 
-  /* 使用 ebooking 原生的 .table-filter 表头样式；此处仅补充最小宽度与对齐细节 */
+  /* 使用 ebooking 原生的 .table-filter 表头样式；此处收紧内边距并保证单行展示 */
   .ardash-vtable {
-    :deep(table) { min-width: 1080px; }
-
     :deep(.v-data-table-header__content) {
       gap: 2px;
     }
 
-    :deep(thead th) {
-      white-space: nowrap;
-    }
-
+    :deep(thead th),
     :deep(tbody td) {
+      padding: 0 10px;
       white-space: nowrap;
     }
   }
