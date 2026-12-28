@@ -1,4 +1,4 @@
-import { formatAmount } from '@/composables/mapArReport'
+import { formatAmount, formatDate } from '@/composables/mapArReport'
 
 const countFormat = new Intl.NumberFormat('en-US')
 
@@ -52,6 +52,10 @@ export function mapNetArApStatistics(data) {
 export function mapNetArApRows(item, index) {
   const matchKey = item.pk || item.id || `row-${index}`
   const common = {
+    etd: formatDate(item.nam_etd),
+    invoiceDate: formatDate(item.nam_invoice_date),
+    type: item.nam_type,
+    transaction: item.nam_transaction_no,
     job: item.nam_job_number,
     house: item.nam_house,
     master: item.nam_master,

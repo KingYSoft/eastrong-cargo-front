@@ -328,15 +328,19 @@ describe('Eastrong 页面', () => {
     expect(wrapper.find('.v-alert').exists()).toBe(false)
   })
 
-  it('首页保留十二列，账龄汇总只显示对应字段，零金额保留，非人民币不冒充人民币', async () => {
+  it('首页保留十二列，账龄汇总对接逐笔字段，缺失字段留空，零金额保留，非人民币不冒充人民币', async () => {
     const { aging } = mockDashboard()
     const items = [
       {
         pk: 'row-1', tth_pk: 'internal-id', org_detail: 'org-id', aas_account_code: 'ABC',
+        aas_account_name: 'Alpha Logistics', aas_invoice_no: 'INV-1', aas_job_number: 'SCAN0320844',
+        aas_invoice_date: '2026-10-01T00:00:00', aas_due_date: '2026-10-31T00:00:00',
+        aas_aging_days: 78, aas_aging_bucket: 'Period2', aas_branch: 'CAN',
         aas_invoice_currency: 'USD', aas_invoice_amount: 0, aas_local_currency: 'CNY',
         aas_local_equivalent: 1250.5, aas_1_period_local: 10, aas_2_period_local: 20,
       },
-      { pk: 'row-2', aas_account_code: 'ABC', aas_local_currency: 'HKD', aas_local_equivalent: 99 },
+      { pk: 'row-2', aas_account_code: 'ABC', aas_account_name: null, aas_job_number: null,
+        aas_local_currency: 'HKD', aas_local_equivalent: 99 },
     ]
     aging.mockResolvedValueOnce({ success: true, data: { items, totalCount: 2 } })
     const wrapper = mountPage(Dashboard)
@@ -349,9 +353,12 @@ describe('Eastrong 页面', () => {
     expect(wrapper.find('thead .mdi-filter-variant').exists()).toBe(false)
     const rows = wrapper.findAll('tbody tr')
     expect(rows[0].findAll('td').map(td => td.text())).toEqual([
-      'ABC', '', '', '', '', '', 'USD', '0.00', '', '', '', '1,250.50',
+      'ABC', 'Alpha Logistics', 'INV-1', 'SCAN0320844', '2026-10-01', '2026-10-31',
+      'USD', '0.00', '78', '2 Period', 'CAN', '1,250.50',
     ])
-    expect(rows[1].text()).toBe('ABC')
+    expect(rows[1].findAll('td').map(td => td.text())).toEqual([
+      'ABC', '', '', '', '', '', '', '', '', '', '', '',
+    ])
     expect(wrapper.get('.ardash-pagination').text()).toContain('Showing 1-2 of 2')
   })
 
@@ -469,6 +476,8 @@ describe('Eastrong 页面', () => {
   it('运单保留 14 列和排序，关闭表头筛选，匹配双方分行展示，统计卡取独立统计接口', async () => {
     const match = {
       pk: 'match-1', ar_tth_pk: 'ar-id', ap_tth_pk: 'ap-id', nam_match_date: '2026-12-01',
+      nam_etd: '2026-01-30T00:00:00', nam_invoice_date: '2026-01-31T00:00:00',
+      nam_type: 'INV', nam_transaction_no: 'ZIMUSHM3203942',
       nam_job_number: 'JOB1', nam_house: 'H1', nam_master: 'M1', nam_transport_mode: 'SEA',
       nam_flight_vessel_voyage: 'OCEAN', nam_currency: 'USD', nam_net_amount: 750,
       nam_ar_account: 'Buyer', nam_ar_invoice_amount: 1000, nam_ar_local_amount: 7200,
@@ -499,10 +508,12 @@ describe('Eastrong 页面', () => {
     expect(wrapper.find('thead .v-data-table-header__sort-icon').exists()).toBe(true)
     const rows = wrapper.findAll('tbody tr')
     expect(rows[0].findAll('td').map(td => td.text())).toEqual([
-      '', '', 'Buyer', 'AR', '', '', 'JOB1', 'H1', 'M1', 'SEA', 'OCEAN', 'USD', '1,000.00', '7,200.00',
+      '2026-01-30', '2026-01-31', 'Buyer', 'AR', 'INV', 'ZIMUSHM3203942',
+      'JOB1', 'H1', 'M1', 'SEA', 'OCEAN', 'USD', '1,000.00', '7,200.00',
     ])
     expect(rows[1].findAll('td').map(td => td.text())).toEqual([
-      '', '', 'Seller', 'AP', '', '', 'JOB1', 'H1', 'M1', 'SEA', 'OCEAN', 'USD', '-250.00', '-1,800.00',
+      '2026-01-30', '2026-01-31', 'Seller', 'AP', 'INV', 'ZIMUSHM3203942',
+      'JOB1', 'H1', 'M1', 'SEA', 'OCEAN', 'USD', '-250.00', '-1,800.00',
     ])
     expect(wrapper.get('.ship-count').text()).toContain('2 rows')
     expect(wrapper.get('.ship-pagination').text()).toContain('Showing 1-1 of 1')
