@@ -22,6 +22,7 @@ import '@/assets/global.scss'
 import '@/assets/ref-form.scss'
 import '@/assets/table-filter.scss'
 import '@/styles/portal-theme.scss'
+import '@/styles/eastrong-shared.scss'
 // Styles
 // import 'unfonts.css'
 

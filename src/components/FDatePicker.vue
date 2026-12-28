@@ -1,28 +1,16 @@
 <template>
   <v-text-field
-    v-model="dateValue"
-    v-click-outside="{
-      handler: clickOutsideHandle,
-      include: includeHandle,
-    }"
+    v-model="inputValue"
     :active="open"
     append-inner-icon="mdi-calendar-month"
     class="date-picker"
-    clearable
-    color="primary"
-    density="compact"
     :focused="open"
-    hide-details
-    :label="label"
-    :min-width="minWidth"
-    placeholder="yyyy-MM-dd"
     :rules="rules"
-    variant="outlined"
     v-bind="getProps"
     :width="width"
     @click:control="openPicker"
     @keydown.enter="openPicker"
-    @update:focused="inputBlurredHandle"
+    @update:focused="focused => !focused && updateVal()"
   >
     <v-menu
       v-model="open"
@@ -36,8 +24,9 @@
       :open-on-hover="false"
       :transition="false"
     >
-      <v-card class="aaa included">
+      <v-card>
         <v-date-picker
+          v-if="open"
           bg-color="date-picker-background"
           color="red"
           hide-header
@@ -45,14 +34,16 @@
           :min="min"
           :model-value="newDate"
           show-adjacent-months
-          @update:model-value="
-            $event => {
-              newDate = $event
-              dateValue = appStore.utils.formatDate($event)
-              open = false
-            }
-          "
-        />
+          :view-mode="pickerView"
+          @update:model-value="selectDate"
+          @update:view-mode="changeView"
+          @update:year="pickerYear = $event"
+        >
+          <!-- 同一个月份跨年选择时，Vuetify 不一定触发 update:month。 -->
+          <template v-if="type === 'month'" #month="{ i, props: monthProps }">
+            <v-btn v-bind="{ ...monthProps, onClick: () => selectMonth(i) }" />
+          </template>
+        </v-date-picker>
       </v-card>
     </v-menu>
 
@@ -62,7 +53,7 @@
   </v-text-field>
 </template>
 <script setup>
-  import { computed, toRefs, watch } from 'vue'
+  import { computed, ref, toRefs, watch } from 'vue'
   import { useAppStore } from '@/stores/app'
 
   const appStore = useAppStore()
@@ -113,72 +104,105 @@
         return {}
       },
     },
+    /** Vuetify v-date-picker 类型：date（完整日期）/ month（仅选月份） */
+    type: {
+      type: String,
+      default: 'date',
+    },
+    /** month 模式输出格式：yyyy-MM / yyyy/MM */
+    valueFormat: {
+      type: String,
+      default: 'yyyy-MM',
+    },
   })
-  const { dateProps, min, max, label, minWidth, width } = toRefs(props)
+  const { dateProps, min, max, label, minWidth, width, type, valueFormat } = toRefs(props)
 
   const dateValue = defineModel('date-value', {
     type: String,
     default: () => null,
   })
-  const defProps = {
+  const getProps = computed(() => ({
     clearable: true,
     color: 'primary',
     density: 'compact',
-    placeholder: 'yyyy-MM-dd',
+    hideDetails: true,
+    placeholder: type.value === 'month' ? valueFormat.value : 'yyyy-MM-dd',
     variant: 'outlined',
-    'hide-details': true,
-  }
-  const getProps = computed(() => {
-    return Object.assign(
-      defProps,
-      dateProps.value,
-      { label: label.value },
-      { minWidth: minWidth.value },
-    )
-  })
-
+    ...dateProps.value,
+    label: label.value,
+    minWidth: minWidth.value,
+  }))
   const open = ref(false)
   const newDate = ref(new Date())
+  const pickerYear = ref(newDate.value.getFullYear())
+  const pickerView = ref('month')
+  const monthDraft = ref(dateValue.value)
+  watch(dateValue, value => {
+    monthDraft.value = value
+  })
+  const inputValue = computed({
+    get: () => type.value === 'month' ? monthDraft.value : dateValue.value,
+    set: value => {
+      if (type.value === 'month') {
+        monthDraft.value = value
+        if (value === null) dateValue.value = null
+      } else {
+        dateValue.value = value
+      }
+    },
+  })
   const isReadonly = computed(
     () => Boolean(dateProps.value?.readonly) || Boolean(dateProps.value?.disabled),
   )
-  const inputBlurredHandle = focused => {
-    if (focused) {
-      // open.value = true
-    }
-    // else {
-    //   open.value = false
-    // }
-    updateVal()
+  const changeView = view => {
+    // Vuetify 的 month 是日期网格，months 才是月份网格。
+    pickerView.value = type.value === 'month' && view === 'month' ? 'months' : view
   }
   const openPicker = () => {
-    if (isReadonly.value) {
-      return
-    }
+    if (isReadonly.value || open.value) return
+    updateVal()
+    pickerYear.value = newDate.value.getFullYear()
+    changeView('month')
     open.value = true
   }
+  const selectDate = date => {
+    if (date) newDate.value = date
+    dateValue.value = date ? appStore.utils.formatDate(date) : null
+    open.value = false
+  }
+  const setMonth = (year, monthIndex) => {
+    newDate.value = new Date(year, monthIndex, 1)
+    const separator = valueFormat.value.includes('/') ? '/' : '-'
+    monthDraft.value = `${year}${separator}${String(monthIndex + 1).padStart(2, '0')}`
+    dateValue.value = monthDraft.value
+  }
+  const selectMonth = index => {
+    setMonth(pickerYear.value, index)
+    open.value = false
+  }
+  const isValidMonth = month =>
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(month) &&
+    (!min.value || month >= min.value.slice(0, 7)) &&
+    (!max.value || month <= max.value.slice(0, 7))
+
   const updateVal = () => {
-    const newVal = dateValue.value
-    if (newVal) {
-      if (appStore.utils.isValidDate(newVal)) {
-        newDate.value = new Date(newVal)
+    const value = inputValue.value
+    if (type.value === 'month') {
+      const month = value?.replace('/', '-')
+      if (!month && getProps.value.clearable !== false) {
+        dateValue.value = null
+      } else if (isValidMonth(month)) {
+        setMonth(Number(month.slice(0, 4)), Number(month.slice(5)) - 1)
+      } else {
+        monthDraft.value = dateValue.value
+      }
+    } else if (value) {
+      if (appStore.utils.isValidDate(value)) {
+        newDate.value = new Date(`${value}T00:00:00`)
       } else {
         dateValue.value = appStore.utils.formatDate(newDate.value)
       }
     }
-  }
-
-  watch(
-    () => open.value,
-    () => {
-      updateVal()
-    },
-  )
-  const clickOutsideHandle = () => {
-    open.value = false
-  }
-  const includeHandle = () => {
-    return [document.querySelector('.aaa.included')]
   }
 </script>
 <style lang="scss" scoped>

@@ -91,10 +91,10 @@ const vuetify = createVuetify({
       light: {
         dark: false,
         colors: {
-          primary: '#0e7490',
-          'primary-darken-1': '#155e75',
-          'primary-sec': '#075985',
-          secondary: '#0f766e',
+          primary: '#2563eb',
+          'primary-darken-1': '#1d4ed8',
+          'primary-sec': '#1e40af',
+          secondary: '#2563eb',
           surface: '#ffffff',
           'on-surface': '#1e293b',
           background: '#f1f5f9',
@@ -104,7 +104,7 @@ const vuetify = createVuetify({
           'surface-light': '#f8fafc',
           'on-surface-light': '#334155',
           'text-input-color': '#1e293b',
-          'login-background': '#0e7490',
+          'login-background': '#2563eb',
           'login-background-sec': '#0b192e',
           'fixed-table-tr-even': '#f8fafc',
           nav: '#0b192e',
@@ -119,8 +119,8 @@ const vuetify = createVuetify({
       dark: {
         dark: true,
         colors: {
-          primary: '#22d3ee',
-          'primary-sec': '#0e7490',
+          primary: '#60a5fa',
+          'primary-sec': '#2563eb',
           surface: '#312d4b', // 卡片 背景色
           'on-surface': '#e7e3fc', // 卡片 文字颜色
           background: '#28243d', // 整体背景颜色
@@ -130,8 +130,8 @@ const vuetify = createVuetify({
           'surface-light': '#4f4870', // v-tool-bar 背景色
           'on-surface-light': '#e7e3fc', // v-tool-bar 文字颜色
           'text-input-color': '#e7e3fc',
-          'login-background': '#5B8C85',
-          'login-background-sec': '#002B31',
+          'login-background': '#3b82f6',
+          'login-background-sec': '#0b192e',
           'fixed-table-tr-even': '#3f3a5d',
           nav: '#0b192e',
           'on-nav': '#94a3b8',

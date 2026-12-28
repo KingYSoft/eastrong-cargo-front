@@ -21,6 +21,7 @@
   // import i18n from '@/plugins/vuei18n'
   // console.log(i18n.global.d(new Date('2024-11-23T07:56'), 'short'), 'xxxxxxxxxxxxxxxxxxxxxx')
 
+  import { previewConfig, previewMenus, previewMode } from '@/mock/eastrongPreview'
   import { useAppStore } from '@/stores/app'
   import { useUserStore } from '@/stores/user'
   import { getFacadeLanguageCulture, getHtmlLang } from '@/utils/locale'
@@ -54,11 +55,6 @@
       document.documentElement.lang = 'en'
       localStorage.setItem('lang', 'en')
     }
-    userStore.changeSetting(
-      'Abp.Localization.DefaultLanguageName',
-      getFacadeLanguageCulture(current.value),
-    )
-
     // 设置主题
     const tTheme = localStorage.getItem('theme')
     if (tTheme) {
@@ -68,10 +64,19 @@
       }
     }
 
-    // // 设置当前时区
-    // const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    // userStore.changeSetting('Abp.Timing.TimeZone', timeZone)
+    if (previewMode) {
+      const config = previewConfig()
+      const menus = previewMenus()
+      appStore.setAppConfig(config)
+      appStore.setAppMenus(menus, menus)
+      appStore.appAlive = true
+      return config
+    }
 
+    userStore.changeSetting(
+      'Abp.Localization.DefaultLanguageName',
+      getFacadeLanguageCulture(current.value),
+    )
     // 设置当前时区
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
     console.log(timeZone, 'timeZone')
@@ -80,10 +85,6 @@
       timeZone ? (timeZone === 'UTC' ? 'Etc/UTC' : timeZone) : 'Etc/UTC',
     )
 
-    // // callback
-    // if (callback && appStore.utils.isFunction(callback)) {
-    //   callback()
-    // }
     appStore.appAlive = false
     const data = await appStore.fetchAppConfig()
     await new Promise(resolve => setTimeout(resolve, 10))

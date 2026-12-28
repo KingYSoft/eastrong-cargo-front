@@ -4,6 +4,7 @@ import { nextTick } from 'vue'
 import { routes } from 'vue-router/auto-routes'
 import { appAllConfig } from '@/api/app'
 import { userChangeSetting } from '@/api/user'
+import { previewMenus, useDesignMenu } from '@/mock/eastrongPreview'
 import vuetify from '@/plugins/vuetify'
 import { getAccessToken } from '@/utils/authSession'
 
@@ -750,7 +751,12 @@ export const useAppStore = defineStore('app', {
               custom: data.custom,
             })
             const appMenus = getMenus(routes)
-            this.setAppMenus(appMenus, allMenus)
+            // 仅切换侧栏，两个模式下都保留业务页面和演示页面的标签信息。
+            const designMenus = previewMenus()
+            const designMode = useDesignMenu()
+            const tabs = designMode ? [...allMenus, ...designMenus] : [...designMenus, ...allMenus]
+            const tabsByCode = new Map(tabs.map(menu => [menu.code, menu]))
+            this.setAppMenus(designMode ? designMenus : appMenus, [...tabsByCode.values()])
           }
           return data
         })()

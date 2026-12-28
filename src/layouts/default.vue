@@ -1,5 +1,5 @@
 <template>
-  <v-responsive>
+  <v-responsive class="portal-layout-root">
     <v-app>
       <v-navigation-drawer
         v-model="rightDrawerStore.diaVis"
@@ -12,7 +12,7 @@
         <CompanyEditRightDrawer v-if="rightDrawerStore.drawerName === 'COMPANY_EDIT'" /> -->
       </v-navigation-drawer>
 
-      <v-app-bar color="surface" :elevation="0">
+      <v-app-bar :elevation="0">
         <v-progress-linear
           absolute
           :active="appStore.appLoading"
@@ -26,15 +26,11 @@
           <v-app-bar-nav-icon @click.stop="handleChangeDrawer" />
         </template>
 
-        <v-sheet class="bg-indigo-lighten-1 px-2 pb-2" color="transparent" width="140">
-          <v-img :lazy-src="logoSrc" :src="logoSrc" />
+        <v-sheet class="px-2 pb-2" color="transparent" width="140">
+          <v-img alt="Eastrong" :lazy-src="logoSrc" :src="logoSrc" />
         </v-sheet>
 
-        <v-app-bar-title>
-          <span>{{ appStore.userSession.session().org_header_code }}</span>
-          <span> - </span>
-          <span>{{ appStore.userSession.session().org_header_name }}</span>
-        </v-app-bar-title>
+        <v-spacer />
 
         <template #append>
           <!-- <FavoriteMenu v-if="showFavoriteMenu" /> -->
@@ -47,7 +43,7 @@
             </template>
 
             <v-list min-width="120px">
-              <v-list-item @click="changeAppLanguage('en')">English</v-list-item>
+              <v-list-item @click="changeAppLanguage('en')">English (US)</v-list-item>
               <v-list-item @click="changeAppLanguage('zhHans')">中文简体</v-list-item>
               <v-list-item @click="changeAppLanguage('zhHant')">中文繁體</v-list-item>
               <v-list-item @click="changeAppLanguage('vi')">Tiếng Việt</v-list-item>
@@ -70,7 +66,7 @@
                   </span>
                 </v-avatar>
 
-                <v-list>
+                <v-list bg-color="transparent" class="portal-account">
                   <v-list-item
                     :subtitle="appStore.userSession.session().org_header_code"
                     :title="appStore.userSession.session().full_name"
@@ -144,6 +140,7 @@
 
               <v-card-actions>
                 <v-btn
+                  v-if="!previewMode"
                   color="on-surface"
                   prepend-icon="mdi-lock"
                   variant="text"
@@ -349,8 +346,29 @@
           slim
           variant="flat"
         >
+          <template v-if="previewMode || designMenuMode">
+            <v-list-item
+              v-for="item in appStore.appMenus"
+              :key="item.code"
+              class="portal-nav-item"
+              rounded="lg"
+              :title="item.titleKey ? t(item.titleKey) : item.title"
+              :to="item.path"
+              :value="item.code"
+            >
+              <template #prepend>
+                <v-icon :icon="item.icon" size="20" />
+              </template>
+
+              <template #append>
+                <span class="portal-nav-dot" />
+              </template>
+            </v-list-item>
+          </template>
+
           <LayoutMenu
             v-for="item in appStore.appMenus"
+            v-else
             :key="item.code"
             :fluid="fluid"
             :menu-info="item"
@@ -358,7 +376,7 @@
         </v-list>
 
         <template #append>
-          <app-footer v-if="!sidebarCompact" />
+          <app-footer v-if="!sidebarCompact && !previewMode" />
         </template>
       </v-navigation-drawer>
 
@@ -381,7 +399,7 @@
               :class="idx === 0 ? 'border-s-thin' : ''"
               draggable="true"
               :prepend-icon="item.prependIcon"
-              :text="item.title"
+              :text="item.titleKey ? t(item.titleKey) : item.title"
               :to="item.to"
               :value="item.value"
               @contextmenu="openMenu($event, item)"
@@ -471,8 +489,8 @@
     </v-snackbar>
 
     <PrivacyPolicyDialog v-model:open-value="privacyPolicyValue" />
-    <PagesLoginSwitchBranch v-model:dia-vis="switchBranchVis" />
-    <PagesLoginChangePassword v-model:dia-vis="changePasswordVis" />
+    <PagesLoginSwitchBranch v-if="!previewMode" v-model:dia-vis="switchBranchVis" />
+    <PagesLoginChangePassword v-if="!previewMode" v-model:dia-vis="changePasswordVis" />
     <UnsavedChangesDialog />
   </v-responsive>
 </template>
@@ -482,11 +500,13 @@
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay, useLocale } from 'vuetify'
   import logoSrc from '@/assets/images/login/logo.png'
+  import { previewMode, useDesignMenu } from '@/mock/eastrongPreview'
   import { useAppStore } from '@/stores/app'
   import { useRightDrawerStore } from '@/stores/right-drawer'
   import { useSignalrStore } from '@/stores/signalr'
   import { buildAuthQuery, clearAuthSession, getRefreshToken } from '@/utils/authSession'
 
+  const designMenuMode = useDesignMenu()
   const signalrStore = useSignalrStore()
   const { mobile } = useDisplay()
   const { t } = useLocale()
@@ -635,12 +655,12 @@
 
   onMounted(() => {
     console.log('layout onMounted')
-    timerInit = true
-    // 页面初始化连接 SignalR 时使用当前最新 access token。
-    signalrStore.connect(buildAuthQuery())
-
-    appStore.event.on('abp.signalr.connected', onAbpSignalrConnected)
-    appStore.event.on('auth.tokenRefreshed', restartSignalr)
+    if (!previewMode) {
+      timerInit = true
+      appStore.event.on('abp.signalr.connected', onAbpSignalrConnected)
+      appStore.event.on('auth.tokenRefreshed', restartSignalr)
+      signalrStore.connect(buildAuthQuery())
+    }
 
     // Listen for closeTab event
     appStore.event.on('closeTab', onCloseTabPage)
@@ -663,12 +683,15 @@
         resizeObserver.unobserve(refDrawer.value.$el.nextSibling)
       }
     })
-    timerInit = false
-    appStore.event.off('abp.signalr.connected', onAbpSignalrConnected)
-    appStore.event.off('auth.tokenRefreshed', restartSignalr)
+    if (!previewMode) {
+      timerInit = false
+      clearTimeout(checkeSessionTimerId)
+      appStore.event.off('abp.signalr.connected', onAbpSignalrConnected)
+      appStore.event.off('auth.tokenRefreshed', restartSignalr)
+      signalrStore.stop()
+    }
     appStore.event.off('closeTab', onCloseTabPage)
     appStore.event.off('replaceBookingEditTab', onReplaceBookingEditTab)
-    signalrStore.stop()
   })
 
   const routerTabs = ref([])
@@ -796,6 +819,7 @@
         routerTabs.value.push({
           value: tabValue,
           title: title,
+          titleKey: route.meta?.tabTitle ? undefined : menu.titleKey,
           prependIcon: menu.icon,
           to: {
             path: menu.path,
@@ -845,6 +869,10 @@
     },
   )
   const logoutHandle = async () => {
+    if (previewMode) {
+      window.location.replace(router.resolve('/login').href)
+      return
+    }
     // sessionStorage.removeItem('token')
     // router.replace({ path: '/login' })
     try {
@@ -1086,7 +1114,7 @@
   const avatarMenu = ref(false)
 
   const privacyPolicyValue = ref(false)
-  if (localStorage.getItem('privacy_policy_accepted') !== '1') {
+  if (!previewMode && localStorage.getItem('privacy_policy_accepted') !== '1') {
     privacyPolicyValue.value = true
   }
 
@@ -1143,6 +1171,11 @@
 </script>
 
 <style scoped lang="scss">
+  /* 布局根节点默认 overflow:hidden 会创建滚动容器，破坏内部 portal-tabs 的 sticky；改为 visible 让标签栏吸附在顶栏下方 */
+  .portal-layout-root {
+    overflow: visible !important;
+  }
+
   .portal-sidebar {
     border-right: 1px solid #1e293b !important;
 
@@ -1225,17 +1258,22 @@
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: #22d3ee;
+      background: #60a5fa;
     }
 
     :deep(.portal-nav-item.v-list-item--active) {
-      background: rgb(8 145 178 / 0.1) !important;
-      border: 1px solid rgb(6 182 212 / 0.2);
-      color: #22d3ee !important;
+      background: #2563eb !important;
+      border: 1px solid #2563eb !important;
+      color: #fff !important;
       font-weight: 700;
 
+      .v-icon,
       .v-list-item-title {
-        font-weight: 700;
+        color: #fff !important;
+      }
+
+      .portal-nav-dot {
+        background: #fff;
       }
 
       .v-list-item__append {

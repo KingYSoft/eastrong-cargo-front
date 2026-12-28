@@ -220,7 +220,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: #0e7490;
+    color: #2563eb;
     font-size: 12px;
     font-weight: 700;
     text-align: left;

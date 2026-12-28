@@ -30,22 +30,23 @@
   background: #94a3b8;
 }
 
-.v-application .v-app-bar {
-  background: #fff !important;
-  border-bottom: 1px solid var(--portal-border) !important;
+.v-application .v-app-bar.v-toolbar {
+  background: rgb(var(--v-theme-nav));
+  color: #fff;
   box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-}
 
-.v-application .v-app-bar .v-app-bar-title {
-  color: var(--portal-heading);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
+  .v-btn {
+    border-radius: var(--portal-radius-lg);
+    color: inherit;
+  }
 
-.v-application .v-app-bar .v-btn {
-  border-radius: var(--portal-radius-lg);
-  color: var(--portal-muted);
+  .portal-account {
+    color: inherit;
+
+    .v-list-item-subtitle {
+      opacity: 0.9;
+    }
+  }
 }
 
 .v-main {
@@ -103,6 +104,10 @@
 }
 
 .portal-tabs {
+  /* 顶栏 fixed（高 65px），标签栏吸附在其下方，滚动时不再被滚走/遮挡 */
+  position: sticky;
+  top: 64px;
+  z-index: 100;
   border-bottom: 1px solid var(--portal-border);
   background: #fff !important;
 }

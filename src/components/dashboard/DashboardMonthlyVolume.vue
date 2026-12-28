@@ -102,7 +102,7 @@
       fontFamily: 'Inter, sans-serif',
       toolbar: { show: false },
     },
-    colors: ['#0f766e'],
+    colors: ['#2563eb'],
     plotOptions: {
       bar: {
         borderRadius: 4,
@@ -194,7 +194,7 @@
     width: 10px;
     height: 10px;
     border-radius: 2px;
-    background: #0f766e;
+    background: #2563eb;
   }
 
   .dashboard-monthly__chart {
@@ -235,6 +235,6 @@
   }
 
   .dashboard-monthly__metric-value--accent {
-    color: #0e7490;
+    color: #2563eb;
   }
 </style>

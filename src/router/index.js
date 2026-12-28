@@ -8,6 +8,7 @@ import { setupLayouts } from 'virtual:generated-layouts'
 // Composables
 import { createRouter, createWebHistory } from 'vue-router'
 import { handleHotUpdate, routes } from 'vue-router/auto-routes'
+import { previewMode, previewNavigation } from '@/mock/eastrongPreview'
 import { useAppStore } from '@/stores/app'
 import { clearAuthSession, getAccessToken } from '@/utils/authSession'
 
@@ -49,8 +50,13 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to, from) => {
+  if (previewMode) {
+    return previewNavigation(to)
+  }
+
   const appStore = useAppStore()
   appStore.appLoading = true
+
   // 用户在弹框点击“好”后会重新触发跳转，这一次需要放行。
   if (appStore.consumeSkipUnsavedInputDataCheck()) {
     return true
